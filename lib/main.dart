@@ -1,24 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'admin.dart';
 import 'auth.dart';
+import 'config.dart';
 import 'core.dart';
 import 'home.dart';
 import 'lesson.dart';
 import 'profile.dart';
 
-const String kSupabaseUrl = 'https://ajudzmdlsbomdtjjxzkj.supabase.co';
-const String kSupabasePublishableKey =
-    'sb_publishable_xHcEVa_TyG0SbTKY0DoVjQ_7DbSyn_S';
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  await Supabase.initialize(
-    url: kSupabaseUrl,
-    anonKey: kSupabasePublishableKey,
-  );
-
+  if (Config.live) {
+    await Supabase.initialize(url: Config.supabaseUrl, anonKey: Config.supabaseAnonKey);
+  }
+  await app.init();
+  await content.load();
   runApp(const NaqebApp());
 }
 
@@ -29,23 +26,25 @@ final _router = GoRouter(
   redirect: (context, state) {
     final p = state.matchedLocation;
     if (!app.loggedIn && (p == '/profile' || p == '/achievements')) return '/auth';
+    if (p == '/admin' && !app.isAdmin) return app.loggedIn ? '/' : '/auth';
     return null;
   },
   routes: [
-    _page('/', const HomePage()),
-    _page('/auth', const AuthPage()),
-    _page('/lesson', const LessonPage()),
-    _page('/profile', const ProfilePage()),
-    _page('/achievements', const AchievementsPage()),
+    _page('/', (s) => const HomePage()),
+    _page('/auth', (s) => const AuthPage()),
+    _page('/lesson', (s) => LessonPage(grade: int.tryParse(s.uri.queryParameters['g'] ?? ''), lessonId: s.uri.queryParameters['l'])),
+    _page('/profile', (s) => const ProfilePage()),
+    _page('/achievements', (s) => const AchievementsPage()),
+    _page('/admin', (s) => const AdminPage()),
   ],
 );
 
-GoRoute _page(String path, Widget w) => GoRoute(
+GoRoute _page(String path, Widget Function(GoRouterState s) build) => GoRoute(
       path: path,
       pageBuilder: (c, s) => CustomTransitionPage<void>(
         key: s.pageKey,
-        child: w,
-        transitionDuration: const Duration(milliseconds: 500),
+        child: build(s),
+        transitionDuration: const Duration(milliseconds: 320),
         transitionsBuilder: (c, a, sa, child) {
           final t = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
           return FadeTransition(

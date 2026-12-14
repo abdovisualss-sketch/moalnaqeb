@@ -6,20 +6,15 @@ import 'scene.dart';
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
   @override
-  Widget build(BuildContext context) => const Scaffold(
-        backgroundColor: C.ink,
-        body: SingleChildScrollView(
-          child: CustomPaint(
-            painter: BoardPainter(),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _Hero(),
-              _Grades(),
-              _Features(),
-              _Cta(),
-              Footer(),
-            ]),
-          ),
-        ),
+  Widget build(BuildContext context) => const Frame(
+        path: '/',
+        bare: true,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _Hero(),
+          _Grades(),
+          _Features(),
+          _Cta(),
+        ]),
       );
 }
 
@@ -146,37 +141,36 @@ class _HeroState extends State<_Hero> {
 
     return MouseRegion(
       onHover: (e) {
-        final s = MediaQuery.sizeOf(context);
-        setState(() => mouse = Offset(e.localPosition.dx / s.width - .5, e.localPosition.dy / s.height - .5));
+        final size = MediaQuery.sizeOf(context);
+        setState(() => mouse = Offset(e.localPosition.dx / size.width - .5, e.localPosition.dy / size.height - .5));
       },
       child: Stack(children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: AnimatedOpacity(
-              opacity: lit ? 1 : 0,
-              duration: const Duration(milliseconds: 500),
-              child: DecoratedBox(
-                decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(-.6, -.2), radius: 1, colors: [C.amber.withAlpha(70), C.amber.withAlpha(0)])),
-              ),
+      Positioned.fill(
+        child: IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: lit ? 1 : 0,
+            duration: const Duration(milliseconds: 500),
+            child: DecoratedBox(
+              decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(-.6, -.2), radius: 1, colors: [C.amber.withAlpha(70), C.amber.withAlpha(0)])),
             ),
           ),
         ),
-        Column(children: [
-          const Nav(dark: true),
-          Wide(
-            pad: 36,
-            child: n
-                ? Column(children: [text, const SizedBox(height: 40), photo])
-                : Row(children: [
-                    Expanded(flex: 5, child: text),
-                    const SizedBox(width: 48),
-                    Expanded(flex: 6, child: photo),
-                  ]),
-          ),
-          const SizedBox(height: 40),
-        ]),
-        Positioned.fill(child: FlyingPapers(drift: mouse)),
+      ),
+      Column(children: [
+        Wide(
+          pad: n ? 24 : 36,
+          child: n
+              ? Column(children: [text, const SizedBox(height: 40), photo])
+              : Row(children: [
+                  Expanded(flex: 5, child: text),
+                  const SizedBox(width: 48),
+                  Expanded(flex: 6, child: photo),
+                ]),
+        ),
+        const SizedBox(height: 40),
       ]),
+      Positioned.fill(child: FlyingPapers(drift: mouse)),
+    ]),
     );
   }
 }
@@ -213,7 +207,7 @@ class _GradeCard extends StatelessWidget {
   Widget build(BuildContext context) => Tilt(
         max: .2,
         child: Lift(
-          onTap: () => context.go('/lesson'),
+          onTap: () => context.go('/lesson?g=$i'),
           builder: (h) => Paper(
             color: h ? sticky : paper,
             angle: h ? 0 : (i.isEven ? -.025 : .025),

@@ -6,7 +6,8 @@ import 'scene.dart';
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
   @override
-  Widget build(BuildContext context) => Shell(
+  Widget build(BuildContext context) => Frame(
+        path: '/profile',
         child: ListenableBuilder(
           listenable: app,
           builder: (context, _) {
@@ -35,10 +36,23 @@ class ProfilePage extends StatelessWidget {
                 Expanded(child: AnimBar(app.progress, bg: Colors.white24)),
               ]),
             ]);
-            final out = Btn('تسجيل الخروج', () {
-              app.logout();
-              context.go('/');
-            }, outline: true, onDark: true, small: true);
+            final out = Wrap(spacing: 10, runSpacing: 10, children: [
+              if (app.isAdmin) Btn('لوحة المستر', () => context.go('/admin'), small: true),
+              Btn('تسجيل الخروج', () async {
+                final router = GoRouter.of(context);
+                await app.signOut();
+                router.go('/');
+              }, outline: true, onDark: true, small: true),
+            ]);
+            Lesson? next;
+            for (final l in content.flat(app.grade)) {
+              if (!app.isDone(l.id)) {
+                next = l;
+                break;
+              }
+            }
+            final nx = next;
+            final gi = grades.indexOf(app.grade) < 0 ? 0 : grades.indexOf(app.grade);
             final head = Container(
               padding: EdgeInsets.all(n ? 24 : 36),
               decoration: BoxDecoration(
@@ -53,7 +67,7 @@ class ProfilePage extends StatelessWidget {
               Reveal(child: head),
               const SizedBox(height: 20),
               Grid([
-                for (final s in [('نقاط الخبرة', '${app.xp}'), ('المستوى', '${app.level}'), ('اختبارات منجزة', '${app.results.length}'), ('متوسط الدرجات', avg)])
+                for (final s in [('نقاط الخبرة', '${app.xp}'), ('دروس مكتملة', '${app.doneCount}'), ('اختبارات منجزة', '${app.results.length}'), ('متوسط الدرجات', avg)])
                   Reveal(delay: 100, child: _Stat(s.$1, s.$2)),
               ]),
               const SizedBox(height: 20),
@@ -64,9 +78,14 @@ class ProfilePage extends StatelessWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('كمّل من حيث وقفت', style: disp(24)),
                       const SizedBox(height: 8),
-                      Text('الفاعل — النحو', style: sans(17, c: C.muted)),
+                      Text(
+                        nx == null
+                            ? (content.flat(app.grade).isEmpty ? 'لسه مفيش دروس لصفك.' : 'أنهيت كل الدروس المتاحة، أحسنت!')
+                            : '${nx.title} — ${content.unitById(nx.unitId)?.title ?? ''}',
+                        style: sans(17, c: C.muted),
+                      ),
                       const SizedBox(height: 20),
-                      Btn('كمّل الدرس', () => context.go('/lesson')),
+                      Btn('كمّل الدرس', () => context.go(nx == null ? '/lesson?g=$gi' : '/lesson?g=$gi&l=${nx.id}')),
                     ]),
                   ),
                 ),
@@ -113,7 +132,8 @@ class _Stat extends StatelessWidget {
 class AchievementsPage extends StatelessWidget {
   const AchievementsPage({super.key});
   @override
-  Widget build(BuildContext context) => Shell(
+  Widget build(BuildContext context) => Frame(
+        path: '/achievements',
         child: ListenableBuilder(
           listenable: app,
           builder: (context, _) {

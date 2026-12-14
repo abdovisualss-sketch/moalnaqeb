@@ -1,9 +1,11 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'config.dart';
+import 'data.dart';
 import 'scene.dart';
+
+export 'data.dart';
 
 class C {
   static const ink = Color(0xFF14110F);
@@ -26,94 +28,6 @@ TextStyle body(double s, {Color c = C.ink}) =>
 
 bool narrow(BuildContext c) => MediaQuery.sizeOf(c).width < 860;
 
-// ───────── البيانات (عدّل المحتوى من هنا) ─────────
-class Q {
-  final String q;
-  final List<String> o;
-  final int a; // رقم الإجابة الصحيحة
-  const Q(this.q, this.o, this.a);
-}
-
-class Lesson {
-  final String title, unit, videoId, summary;
-  final List<Q> quiz;
-  const Lesson(this.title, this.unit, this.videoId, this.summary, this.quiz);
-}
-
-class Result {
-  final String title;
-  final int score, total;
-  const Result(this.title, this.score, this.total);
-
-  Map<String, dynamic> toJson() => {'title': title, 'score': score, 'total': total};
-
-  factory Result.fromJson(Map<String, dynamic> json) => Result(
-        (json['title'] ?? '').toString(),
-        (json['score'] as num?)?.toInt() ?? 0,
-        (json['total'] as num?)?.toInt() ?? 0,
-      );
-}
-
-const grades = [
-  'الأول الإعدادي',
-  'الثاني الإعدادي',
-  'الثالث الإعدادي',
-  'الأول الثانوي (بكالوريا)',
-  'الثاني الثانوي (بكالوريا)',
-  'الثالث الثانوي (بكالوريا)',
-  'الثانوية العامة (نظام قديم)',
-];
-
-const governorates = [
-  'القاهرة',
-  'الجيزة',
-  'الإسكندرية',
-  'الدقهلية',
-  'البحر الأحمر',
-  'البحيرة',
-  'الفيوم',
-  'الغربية',
-  'الإسماعيلية',
-  'المنوفية',
-  'المنيا',
-  'القليوبية',
-  'الوادي الجديد',
-  'السويس',
-  'أسوان',
-  'أسيوط',
-  'بني سويف',
-  'بورسعيد',
-  'دمياط',
-  'الشرقية',
-  'جنوب سيناء',
-  'كفر الشيخ',
-  'مطروح',
-  'الأقصر',
-  'قنا',
-  'شمال سيناء',
-  'سوهاج',
-];
-
-const lessons = [
-  Lesson('مقدمة الوحدة', 'النحو', '', 'تمهيد للوحدة وأهدافها. أضف ملخص الدرس هنا.', []),
-  Lesson(
-    'الفاعل',
-    'النحو',
-    '', // ضع هنا معرّف فيديو اليوتيوب
-    'الفاعل اسم مرفوع يأتي بعد فعل مبني للمعلوم، ويدل على من قام بالفعل أو اتصف به، مثل: حضرَ الطالبُ. '
-        'وعلامات رفعه: الضمة في المفرد وجمع التكسير وجمع المؤنث السالم، والألف في المثنى، والواو في جمع المذكر السالم.',
-    [
-      Q('ما إعراب كلمة (محمدٌ) في جملة: حضرَ محمدٌ؟', ['فاعل مرفوع', 'مفعول به منصوب', 'مبتدأ مرفوع', 'نائب فاعل'], 0),
-      Q('الفاعل اسم مرفوع يأتي بعد فعل …', ['مبني للمعلوم', 'مبني للمجهول', 'حرف جر', 'حرف عطف'], 0),
-      Q('أي الجمل التالية تحتوي على فاعل؟', ['نجحَ الطالبُ', 'الطالبُ مجتهدٌ', 'إنَّ العلمَ نورٌ', 'في الدار رجلٌ'], 0),
-      Q('ما علامة رفع الفاعل في: جاءَ المعلمونَ؟', ['الواو لأنه جمع مذكر سالم', 'الضمة الظاهرة', 'الألف لأنه مثنى', 'الياء لأنه جمع'], 0),
-      Q('ما الفاعل في جملة: كتبَ الطالبُ الدرسَ؟', ['الطالبُ', 'الدرسَ', 'كتبَ', 'لا يوجد فاعل'], 0),
-    ],
-  ),
-  Lesson('نائب الفاعل', 'النحو', '', 'سيُضاف ملخص الدرس هنا.', []),
-  Lesson('المبتدأ والخبر', 'النحو', '', 'سيُضاف ملخص الدرس هنا.', []),
-];
-
 class Medal {
   final String title, hint;
   final IconData icon;
@@ -129,154 +43,6 @@ final medals = [
   Medal('محترف', 'أنهِ ٣ اختبارات', Icons.workspace_premium_outlined, (s) => s.results.length >= 3),
   Medal('أسطورة', 'اجمع ٣٠٠ نقطة', Icons.military_tech_outlined, (s) => s.xp >= 300),
 ];
-
-// حالة التطبيق (مربوطة بـ Supabase مع إبقاء التوافق الكامل مع واجهة التطبيق)
-class AppState extends ChangeNotifier {
-  SupabaseClient get _sb => Supabase.instance.client;
-  StreamSubscription<AuthState>? _authSub;
-
-  String? name;
-  String grade = 'الثالث الإعدادي';
-  String phone = '';
-  String governorate = 'القاهرة';
-  String address = '';
-  int xp = 0;
-  final results = <Result>[];
-
-  AppState() {
-    _listenAuth();
-  }
-
-  bool get loggedIn => name != null || _sb.auth.currentUser != null;
-  int get level => xp ~/ 100 + 1;
-  double get progress => (xp % 100) / 100;
-
-  String get fullLocation {
-    if (address.trim().isEmpty) return governorate;
-    return '$governorate - ${address.trim()}';
-  }
-
-  void _listenAuth() {
-    _authSub?.cancel();
-    try {
-      _authSub = _sb.auth.onAuthStateChange.listen((data) async {
-        final user = data.session?.user;
-        if (user != null) {
-          await loadProfile();
-        }
-      });
-    } catch (_) {}
-  }
-
-  Future<void> loadProfile() async {
-    try {
-      final user = _sb.auth.currentUser;
-      if (user == null) return;
-
-      final meta = user.userMetadata ?? {};
-      final row = await _sb.from('profiles').select().eq('id', user.id).maybeSingle();
-      if (row != null) {
-        name = (row['name'] as String?)?.trim().isNotEmpty == true
-            ? row['name'].toString()
-            : (meta['name']?.toString() ?? user.email?.split('@').first ?? name);
-        if (row['grade'] != null && row['grade'].toString().isNotEmpty) {
-          grade = row['grade'].toString();
-        } else if (meta['grade'] != null) {
-          grade = meta['grade'].toString();
-        }
-        phone = (row['phone'] ?? meta['phone'] ?? phone).toString();
-        if ((row['governorate'] ?? meta['governorate']) != null &&
-            (row['governorate'] ?? meta['governorate']).toString().isNotEmpty) {
-          governorate = (row['governorate'] ?? meta['governorate']).toString();
-        }
-        address = (row['address'] ?? meta['address'] ?? address).toString();
-        xp = (row['xp'] as num?)?.toInt() ?? xp;
-        results.clear();
-        if (row['results'] is List) {
-          for (final item in (row['results'] as List)) {
-            if (item is Map<String, dynamic>) {
-              results.add(Result.fromJson(item));
-            } else if (item is Map) {
-              results.add(Result.fromJson(Map<String, dynamic>.from(item)));
-            }
-          }
-        }
-      } else {
-        name ??= meta['name']?.toString() ?? user.email?.split('@').first ?? 'طالب';
-        if (meta['grade'] != null) grade = meta['grade'].toString();
-        if (meta['phone'] != null) phone = meta['phone'].toString();
-        if (meta['governorate'] != null) governorate = meta['governorate'].toString();
-        if (meta['address'] != null) address = meta['address'].toString();
-        await _syncProfile();
-      }
-      notifyListeners();
-    } catch (_) {}
-  }
-
-  Future<void> _syncProfile() async {
-    try {
-      final user = _sb.auth.currentUser;
-      if (user == null) return;
-      await _sb.from('profiles').upsert({
-        'id': user.id,
-        'name': name,
-        'grade': grade,
-        'phone': phone,
-        'governorate': governorate,
-        'address': address,
-        'xp': xp,
-        'results': results.map((e) => e.toJson()).toList(),
-        'updated_at': DateTime.now().toIso8601String(),
-      });
-    } catch (_) {}
-  }
-
-  void login(
-    String n, [
-    String? g,
-    String? studentPhone,
-    String? studentGov,
-    String? studentAddress,
-  ]) {
-    name = n;
-    if (g != null && g.isNotEmpty) grade = g;
-    if (studentPhone != null && studentPhone.isNotEmpty) phone = studentPhone;
-    if (studentGov != null && studentGov.isNotEmpty) governorate = studentGov;
-    if (studentAddress != null && studentAddress.isNotEmpty) address = studentAddress;
-    notifyListeners();
-    unawaited(_syncProfile());
-  }
-
-  void logout() {
-    name = null;
-    phone = '';
-    governorate = 'القاهرة';
-    address = '';
-    xp = 0;
-    results.clear();
-    notifyListeners();
-    unawaited(() async {
-      try {
-        await _sb.auth.signOut();
-      } catch (_) {}
-    }());
-  }
-
-  void finish(Result r) {
-    results.add(r);
-    xp += r.score * 10;
-    notifyListeners();
-    unawaited(_syncProfile());
-  }
-
-  @override
-  void dispose() {
-    _authSub?.cancel();
-    super.dispose();
-  }
-}
-
-final app = AppState();
 
 // ───────── الحركة ─────────
 class Reveal extends StatefulWidget {
@@ -526,48 +292,134 @@ class Box extends StatelessWidget {
   Widget build(BuildContext context) => Paper(color: color, pad: pad, child: child);
 }
 
+InputDecoration fieldDec(String l, {IconData? icon, String? hint, bool multiline = false}) {
+  OutlineInputBorder b(Color c, [double w = 1]) =>
+      OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c, width: w));
+  return InputDecoration(
+    labelText: l,
+    hintText: hint,
+    hintStyle: sans(14, c: C.muted),
+    labelStyle: sans(15, c: C.muted),
+    alignLabelWithHint: multiline,
+    prefixIcon: icon == null ? null : Icon(icon, color: C.brown),
+    filled: true,
+    fillColor: Colors.white,
+    border: b(C.line),
+    enabledBorder: b(C.line),
+    focusedBorder: b(C.amber, 2),
+  );
+}
+
+class TabChip extends StatelessWidget {
+  final String t;
+  final bool sel;
+  final VoidCallback on;
+  const TabChip(this.t, this.sel, this.on, {super.key});
+  @override
+  Widget build(BuildContext context) => Lift(
+        dy: -2,
+        onTap: on,
+        builder: (h) => AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
+          decoration: BoxDecoration(
+            color: sel ? C.amber : (h ? Colors.white24 : Colors.white12),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: sel ? C.amber : Colors.white24),
+          ),
+          child: AText(t, sans(15, w: FontWeight.w700, c: sel ? C.ink : Colors.white)),
+        ),
+      );
+}
+
+// صف اختيارات: سحب أفقي على الموبايل، ولفّ على سطرين على الكمبيوتر (عشان الماوس مايعرفش يسحب)
+class ChipBar extends StatelessWidget {
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> on;
+  const ChipBar(this.labels, this.selected, this.on, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final chips = [for (var i = 0; i < labels.length; i++) TabChip(labels[i], i == selected, () => on(i))];
+    if (!narrow(context)) return Wrap(spacing: 10, runSpacing: 10, children: chips);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [for (final c in chips) Padding(padding: const EdgeInsetsDirectional.only(end: 10), child: c)]),
+    );
+  }
+}
+
+// خلفية الموقع: تدرج لوني هادي، أو لوحة التحقيق لو Config.classicBoard = true
+class Backdrop extends StatelessWidget {
+  final Widget child;
+  const Backdrop({super.key, required this.child});
+  @override
+  Widget build(BuildContext context) => Config.classicBoard
+      ? CustomPaint(painter: const BoardPainter(), child: child)
+      : DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [C.ink, Color(0xFF2A1E14), Color(0xFF3B2714)],
+          ),
+        ),
+        child: child,
+      );
+}
+
+// ───────── التنقل: شريط علوي على الكمبيوتر / تابات سفلية على الموبايل ─────────
+class _Tab {
+  final String label, path;
+  final IconData icon, active;
+  const _Tab(this.label, this.path, this.icon, this.active);
+}
+
+List<_Tab> _tabs() => [
+      const _Tab('الرئيسية', '/', Icons.home_outlined, Icons.home),
+      const _Tab('الدروس', '/lesson', Icons.play_circle_outline, Icons.play_circle),
+      const _Tab('إنجازاتي', '/achievements', Icons.emoji_events_outlined, Icons.emoji_events),
+      const _Tab('حسابي', '/profile', Icons.person_outline, Icons.person),
+      if (app.isAdmin) const _Tab('المستر', '/admin', Icons.admin_panel_settings_outlined, Icons.admin_panel_settings),
+    ];
+
+// شريط الكمبيوتر
 class Nav extends StatelessWidget {
   final bool dark;
   const Nav({super.key, this.dark = false});
   @override
   Widget build(BuildContext context) {
     final fg = dark ? Colors.white : C.ink;
-    const items = {'الرئيسية': '/', 'الدروس': '/lesson', 'إنجازاتي': '/achievements'};
-    final n = narrow(context);
+    final items = <String, String>{
+      'الرئيسية': '/',
+      'الدروس': '/lesson',
+      'إنجازاتي': '/achievements',
+      if (app.isAdmin) 'لوحة المستر': '/admin',
+    };
     return Wide(
       child: SizedBox(
         height: 92,
-        child: ListenableBuilder(
-          listenable: app,
-          builder: (context, _) => Row(children: [
-            Lift(
-              dy: -2,
-              onTap: () => context.go('/'),
-              builder: (_) => Image.asset(dark ? 'assets/images/logo_light.png' : 'assets/images/logo_dark.png', height: 52),
-            ),
-            const Spacer(),
-            if (!n)
-              for (final e in items.entries)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Lift(
-                    dy: -2,
-                    onTap: () => context.go(e.value),
-                    builder: (h) => AText(e.key, sans(16, w: FontWeight.w700, c: h ? C.amber : fg)),
-                  ),
-                ),
-            const SizedBox(width: 8),
-            app.loggedIn
-                ? Btn(app.name ?? 'حسابي', () => context.go('/profile'), small: true)
-                : Btn('ابدأ مجانًا', () => context.go('/auth'), small: true),
-            if (n)
-              PopupMenuButton<String>(
-                icon: Icon(Icons.menu, color: fg),
-                onSelected: (v) => context.go(v),
-                itemBuilder: (_) => [for (final e in items.entries) PopupMenuItem<String>(value: e.value, child: Text(e.key))],
+        child: Row(children: [
+          Lift(
+            dy: -2,
+            onTap: () => context.go('/'),
+            builder: (_) => Image.asset(dark ? 'assets/images/logo_light.png' : 'assets/images/logo_dark.png', height: 52),
+          ),
+          const Spacer(),
+          for (final e in items.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Lift(
+                dy: -2,
+                onTap: () => context.go(e.value),
+                builder: (h) => AText(e.key, sans(16, w: FontWeight.w700, c: h ? C.amber : fg)),
               ),
-          ]),
-        ),
+            ),
+          const SizedBox(width: 8),
+          app.loggedIn
+              ? Btn(app.isAdmin ? app.name!.split(' ').first : app.name!, () => context.go('/profile'), small: true)
+              : Btn('ابدأ مجانًا', () => context.go('/auth'), small: true),
+        ]),
       ),
     );
   }
@@ -598,20 +450,102 @@ class Footer extends StatelessWidget {
       );
 }
 
-class Shell extends StatelessWidget {
+// إطار كل الصفحات: بيختار لوحده تصميم الكمبيوتر أو الموبايل
+class Frame extends StatelessWidget {
+  final String path;
   final Widget child;
-  const Shell({super.key, required this.child});
+  final bool bare; // true = الصفحة بتتحكم في عرضها وهوامشها بنفسها (زي الرئيسية)
+  const Frame({super.key, required this.path, required this.child, this.bare = false});
+
+  Widget _body(BuildContext context) => bare ? child : Wide(pad: 12, child: child);
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) => narrow(context) ? _mobile(context) : _desktop(context),
+      );
+
+  Widget _desktop(BuildContext context) => Scaffold(
         backgroundColor: C.ink,
         body: SingleChildScrollView(
-          child: CustomPaint(
-            painter: const BoardPainter(),
+          child: Backdrop(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Nav(dark: true),
-              Wide(pad: 12, child: child),
+              _body(context),
               const SizedBox(height: 72),
               const Footer(),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _mobile(BuildContext context) => Scaffold(
+        backgroundColor: C.ink,
+        appBar: AppBar(
+          backgroundColor: C.ink,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          toolbarHeight: 64,
+          automaticallyImplyLeading: false,
+          titleSpacing: 20,
+          title: GestureDetector(
+            onTap: () => context.go('/'),
+            child: Image.asset('assets/images/logo_light.png', height: 38, alignment: AlignmentDirectional.centerStart),
+          ),
+          actions: [
+            if (!app.loggedIn)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 16),
+                child: Center(child: Btn('دخول', () => context.go('/auth'), small: true)),
+              ),
+          ],
+        ),
+        body: SingleChildScrollView(
+          child: Backdrop(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _body(context),
+              const SizedBox(height: 40),
+              const Footer(),
+            ]),
+          ),
+        ),
+        bottomNavigationBar: _BottomTabs(path: path),
+      );
+}
+
+class _BottomTabs extends StatelessWidget {
+  final String path;
+  const _BottomTabs({required this.path});
+  bool _on(String p) => p == '/' ? path == '/' : path.startsWith(p);
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: const BoxDecoration(color: Color(0xFF1B140F), border: Border(top: BorderSide(color: Colors.white12))),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 66,
+            child: Row(children: [
+              for (final t in _tabs())
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => context.go(t.path),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOutCubic,
+                        width: 58,
+                        height: 30,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: _on(t.path) ? C.amber : Colors.transparent, borderRadius: BorderRadius.circular(20)),
+                        child: Icon(_on(t.path) ? t.active : t.icon, size: 22, color: _on(t.path) ? C.ink : Colors.white70),
+                      ),
+                      const SizedBox(height: 4),
+                      AText(t.label, sans(12, w: FontWeight.w700, c: _on(t.path) ? C.amber : Colors.white70)),
+                    ]),
+                  ),
+                ),
             ]),
           ),
         ),

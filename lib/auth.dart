@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core.dart';
 import 'scene.dart';
 
@@ -24,8 +23,6 @@ class _AuthPageState extends State<AuthPage> {
       address = '',
       email = '',
       password = '';
-
-  SupabaseClient get _sb => Supabase.instance.client;
 
   InputDecoration _dec(String l, IconData i, {Widget? suffix}) {
     OutlineInputBorder b(Color c, [double w = 1]) =>
@@ -82,59 +79,17 @@ class _AuthPageState extends State<AuthPage> {
     });
 
     final cleanName = name.trim().isNotEmpty ? name.trim() : 'طالبنا';
-    final cleanPhone = phone.trim();
-    final cleanGov = governorate.trim();
-    final cleanAddress = address.trim();
-    final cleanEmail = email.trim().toLowerCase();
+    final error = signup
+        ? await app.signUp(cleanName, grade, email, password,
+            phone: phone.trim(), governorate: governorate.trim(), address: address.trim())
+        : await app.signIn(email, password);
 
-    try {
-      if (signup) {
-        final res = await _sb.auth.signUp(
-          email: cleanEmail,
-          password: password,
-          data: {
-            'name': cleanName,
-            'grade': grade,
-            'phone': cleanPhone,
-            'governorate': cleanGov,
-            'address': cleanAddress,
-          },
-        );
-
-        if (res.session == null) {
-          try {
-            await _sb.auth.signInWithPassword(email: cleanEmail, password: password);
-          } catch (_) {}
-        }
-
-        app.login(cleanName, grade, cleanPhone, cleanGov, cleanAddress);
-        await app.loadProfile();
-      } else {
-        await _sb.auth.signInWithPassword(email: cleanEmail, password: password);
-        await app.loadProfile();
-        app.login(app.name ?? cleanName);
-      }
-
-      if (!mounted) return;
-      context.go('/profile');
-    } on AuthException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        final msg = e.message.toLowerCase();
-        if (msg.contains('invalid login credentials')) {
-          _errorMsg = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
-        } else if (msg.contains('already registered') || msg.contains('user already exists')) {
-          _errorMsg = 'هذا البريد مسجل مسبقاً، جرّب تسجيل الدخول.';
-        } else {
-          _errorMsg = e.message;
-        }
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _errorMsg = 'تعذر الاتصال بالخادم، تأكد من الإنترنت أو إعدادات Supabase.');
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _errorMsg = error;
+    });
+    if (error == null) context.go(app.isAdmin ? '/admin' : '/profile');
   }
 
   Widget _form() => Form(
@@ -327,7 +282,10 @@ class _Brand extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.all(16),
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(36)),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(36),
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [C.ink, Color(0xFF2A1E14), Color(0xFF3B2714)]),
+        ),
         child: Stack(fit: StackFit.expand, children: [
           Image.asset('assets/images/teacher.jpg', fit: BoxFit.cover, opacity: const AlwaysStoppedAnimation(.3)),
           Container(

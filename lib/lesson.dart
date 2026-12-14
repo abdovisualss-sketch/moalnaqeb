@@ -1,31 +1,181 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import 'core.dart';
+import 'game.dart';
 import 'scene.dart';
 
 class LessonPage extends StatefulWidget {
-  const LessonPage({super.key});
+  final int? grade;
+  final String? lessonId;
+  const LessonPage({super.key, this.grade, this.lessonId});
   @override
   State<LessonPage> createState() => _LessonPageState();
 }
 
 class _LessonPageState extends State<LessonPage> {
-  int cur = 1, tab = 0;
+  late int g;
+  String? curId;
+  int tab = 1; // 0 = قائمة الدروس (موبايل فقط) | 1 = الشرح | 2 = اختبار | 3 = لعبة
+
+  int _clampGrade(int v) => math.min(math.max(v, 0), grades.length - 1);
+
   @override
-  Widget build(BuildContext context) {
-    final l = lessons[cur];
-    const tabs = ['الشرح', 'اختبر نفسك', 'لعبة الدرس'];
+  void initState() {
+    super.initState();
+    g = _clampGrade(widget.grade ?? grades.indexOf(app.grade));
+    curId = widget.lessonId;
+  }
+
+  @override
+  void didUpdateWidget(LessonPage old) {
+    super.didUpdateWidget(old);
+    if (widget.grade != old.grade || widget.lessonId != old.lessonId) {
+      setState(() {
+        if (widget.grade != null) g = _clampGrade(widget.grade!);
+        curId = widget.lessonId;
+        tab = 1;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([content, app]),
+        builder: (context, _) => _page(context),
+      );
+
+  Widget _empty() {
+    if (!content.loaded && content.error == null) {
+      return Text('جاري تحميل الدروس...', style: sans(17, c: C.muted));
+    }
+    if (content.error != null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(content.error!, style: sans(17, c: C.red)),
+        const SizedBox(height: 14),
+        Btn('حاول تاني', content.load, small: true),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('لسه مفيش دروس للصف ده. هتتضاف قريبًا.', style: sans(17, c: C.muted)),
+      if (app.isAdmin) ...[
+        const SizedBox(height: 14),
+        Btn('أضف الدروس من لوحة المستر', () => context.go('/admin'), small: true),
+      ],
+    ]);
+  }
+
+  Widget _curriculum(String grade, Lesson cur) {
+    final us = content.unitsOf(grade);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('محتوى المنهج', style: disp(22)),
+      const SizedBox(height: 10),
+      for (final u in us) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 8),
+          child: Text(u.title, style: sans(15, w: FontWeight.w700, c: C.brown)),
+        ),
+        for (final l in content.lessonsOf(u.id))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Lift(
+              dy: -2,
+              onTap: () => setState(() {
+                curId = l.id;
+                tab = 1;
+              }),
+              builder: (h) {
+                final sel = l.id == cur.id, done = app.isDone(l.id);
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: sel ? C.ink : (h ? C.cream : Colors.transparent),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(children: [
+                    Icon(
+                      done ? Icons.check_circle : (sel ? Icons.play_circle_fill : Icons.circle_outlined),
+                      color: sel ? C.amber : (done ? C.green : C.brown),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: AText(l.title, sans(16, w: FontWeight.w700, c: sel ? Colors.white : C.ink))),
+                  ]),
+                );
+              },
+            ),
+          ),
+      ],
+    ]);
+  }
+
+  Widget _page(BuildContext context) {
+    final n = narrow(context);
+    final grade = grades[g];
+    final flat = content.flat(grade);
+    Lesson? cur = content.byId(curId ?? '');
+    if (cur != null && content.unitById(cur.unitId)?.grade != grade) cur = null;
+    cur ??= flat.isEmpty ? null : flat.first;
+
+    final chips = ChipBar(grades, g, (i) => setState(() {
+          g = i;
+          curId = null;
+          tab = 1;
+        }));
+
+    if (cur == null) {
+      return Frame(
+        path: '/lesson',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          chips,
+          const SizedBox(height: 24),
+          Box(child: _empty()),
+        ]),
+      );
+    }
+
+    final lesson = cur;
+    final unit = content.unitById(lesson.unitId);
+    final t = (!n && tab == 0) ? 1 : tab;
+    final tabs = n ? ['الدروس', 'الشرح', 'اختبر نفسك', 'لعبة الدرس'] : ['الشرح', 'اختبر نفسك', 'لعبة الدرس'];
+    final off = n ? 0 : 1;
+
+    Widget body;
+    switch (t) {
+      case 0:
+        body = Box(pad: 20, child: _curriculum(grade, lesson));
+      case 2:
+        body = QuizView(lesson);
+      case 3:
+        body = GameView(lesson.game);
+      default:
+        body = _Explain(lesson);
+    }
+
     final mainCol = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('الثالث الإعدادي  ›  ${l.unit}  ›  ${l.title}', style: sans(15, c: Colors.white70)),
+      chips,
+      const SizedBox(height: 18),
+      Text('$grade  ›  ${unit?.title ?? ''}  ›  ${lesson.title}', style: sans(14, c: Colors.white70)),
       const SizedBox(height: 14),
-      Reveal(key: ValueKey('v$cur'), child: LessonPlayer(key: ValueKey(l.title), id: l.videoId)),
+      Reveal(key: ValueKey('v${lesson.id}'), child: LessonPlayer(key: ValueKey(lesson.id), lesson: lesson)),
       const SizedBox(height: 22),
-      Text(l.title, style: disp(34, c: C.cream)),
-      const SizedBox(height: 14),
-      Wrap(spacing: 10, runSpacing: 10, children: [
-        for (var i = 0; i < tabs.length; i++) _TabChip(tabs[i], i == tab, () => setState(() => tab = i)),
+      Wrap(spacing: 16, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text(lesson.title, style: disp(n ? 26 : 34, c: C.cream)),
+        DoneToggle(lesson),
       ]),
+      const SizedBox(height: 16),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (var i = 0; i < tabs.length; i++)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 10),
+              child: TabChip(tabs[i], t == i + off, () => setState(() => tab = i + off)),
+            ),
+        ]),
+      ),
       const SizedBox(height: 18),
       AnimatedSwitcher(
         duration: const Duration(milliseconds: 350),
@@ -33,96 +183,96 @@ class _LessonPageState extends State<LessonPage> {
           opacity: a,
           child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, .04), end: Offset.zero).animate(a), child: c),
         ),
-        child: KeyedSubtree(
-          key: ValueKey('$cur-$tab'),
-          child: tab == 0 ? _Explain(l) : (tab == 1 ? QuizView(l) : const _Game()),
-        ),
+        child: KeyedSubtree(key: ValueKey('${lesson.id}-$t'), child: body),
       ),
     ]);
 
-    final side = Box(
-      pad: 20,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('محتوى الوحدة', style: disp(22)),
-        const SizedBox(height: 14),
-        for (var i = 0; i < lessons.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Lift(
-              dy: -2,
-              onTap: () => setState(() {
-                cur = i;
-                tab = 0;
-              }),
-              builder: (h) => AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: i == cur ? C.ink : (h ? C.cream : Colors.transparent),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(children: [
-                  Icon(i == cur ? Icons.play_circle_fill : Icons.circle_outlined, color: i == cur ? C.amber : C.brown),
-                  const SizedBox(width: 12),
-                  Expanded(child: AText(lessons[i].title, sans(16, w: FontWeight.w700, c: i == cur ? Colors.white : C.ink))),
-                ]),
-              ),
-            ),
-          ),
-      ]),
-    );
-
-    return Shell(
-      child: narrow(context)
-          ? Column(children: [mainCol, const SizedBox(height: 24), side])
+    return Frame(
+      path: '/lesson',
+      child: n
+          ? mainCol
           : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: mainCol),
               const SizedBox(width: 28),
-              SizedBox(width: 320, child: side),
+              SizedBox(width: 320, child: Box(pad: 20, child: _curriculum(grade, lesson))),
             ]),
     );
   }
 }
 
-class _TabChip extends StatelessWidget {
-  final String t;
-  final bool sel;
-  final VoidCallback on;
-  const _TabChip(this.t, this.sel, this.on);
+// علامة "تم إنهاء الدرس" بنفس ستايل الموقع (كبسولة عنبرية)
+class DoneToggle extends StatelessWidget {
+  final Lesson l;
+  const DoneToggle(this.l, {super.key});
   @override
-  Widget build(BuildContext context) => Lift(
-        dy: -2,
-        onTap: on,
-        builder: (h) => AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
-          decoration: BoxDecoration(
-            color: sel ? C.ink : (h ? C.line : Colors.white),
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: sel ? C.ink : C.line),
-          ),
-          child: AText(t, sans(15, w: FontWeight.w700, c: sel ? Colors.white : C.ink)),
+  Widget build(BuildContext context) {
+    final done = app.isDone(l.id);
+    return Lift(
+      dy: -2,
+      onTap: () {
+        if (!app.loggedIn) {
+          context.go('/auth');
+          return;
+        }
+        app.toggleDone(l.id);
+      },
+      builder: (h) => AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        decoration: BoxDecoration(
+          color: done ? C.amber : (h ? Colors.white12 : Colors.transparent),
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: done ? C.amber : Colors.white54, width: 1.5),
+          boxShadow: [if (done) BoxShadow(color: C.amber.withAlpha(90), blurRadius: 22, offset: const Offset(0, 8))],
         ),
-      );
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          AnimatedScale(
+            scale: done ? 1 : .85,
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.elasticOut,
+            child: Icon(done ? Icons.check_circle : Icons.circle_outlined, size: 22, color: done ? C.ink : Colors.white),
+          ),
+          const SizedBox(width: 8),
+          AText(done ? 'تم إنهاء الدرس' : 'علّم الدرس كمكتمل', sans(15, w: FontWeight.w700, c: done ? C.ink : Colors.white)),
+        ]),
+      ),
+    );
+  }
 }
 
+// الفيديو: يوتيوب مدمج بنسبة 16:9 (يعني 1920×1080)
 class LessonPlayer extends StatefulWidget {
-  final String id;
-  const LessonPlayer({super.key, required this.id});
+  final Lesson lesson;
+  const LessonPlayer({super.key, required this.lesson});
   @override
   State<LessonPlayer> createState() => _LessonPlayerState();
 }
 
 class _LessonPlayerState extends State<LessonPlayer> {
   YoutubePlayerController? c;
+  StreamSubscription<YoutubePlayerValue>? _sub;
+
   @override
   void initState() {
     super.initState();
-    if (widget.id.isNotEmpty) c = YoutubePlayerController.fromVideoId(videoId: widget.id, autoPlay: false);
+    final id = widget.lesson.videoId;
+    if (id.isNotEmpty) {
+      final ctrl = YoutubePlayerController.fromVideoId(
+        videoId: id,
+        autoPlay: false,
+        params: const YoutubePlayerParams(showFullscreenButton: true, strictRelatedVideos: true),
+      );
+      c = ctrl;
+      _sub = ctrl.listen((v) {
+        if (v.playerState == PlayerState.playing) app.markWatched(widget.lesson.id);
+      });
+    }
   }
 
   @override
   void dispose() {
+    _sub?.cancel();
     c?.close();
     super.dispose();
   }
@@ -141,8 +291,7 @@ class _LessonPlayerState extends State<LessonPlayer> {
               ),
             ),
             const SizedBox(height: 14),
-            Text('فيديو الدرس يظهر هنا — أضف معرّف يوتيوب في videoId',
-                textAlign: TextAlign.center, style: sans(15, w: FontWeight.w700, c: Colors.white)),
+            Text('فيديو الدرس هيظهر هنا قريبًا', textAlign: TextAlign.center, style: sans(15, w: FontWeight.w700, c: Colors.white)),
           ]),
         ),
       ]);
@@ -162,21 +311,7 @@ class _Explain extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('ملخص الدرس', style: disp(24)),
           const SizedBox(height: 12),
-          Text(l.summary, style: body(18)),
-        ]),
-      );
-}
-
-class _Game extends StatelessWidget {
-  const _Game();
-  @override
-  Widget build(BuildContext context) => Box(
-        child: Column(children: [
-          Float(child: const Icon(Icons.sports_esports_outlined, size: 64, color: C.amber)),
-          const SizedBox(height: 12),
-          Text('لعبة هذا الدرس قيد التجهيز', style: disp(24)),
-          const SizedBox(height: 6),
-          Text('هنا ستظهر ألعاب مثل مطابقة الكلمات وترتيب الجمل.', textAlign: TextAlign.center, style: sans(16, c: C.muted)),
+          Text(l.summary.isEmpty ? 'لسه مفيش ملخص للدرس ده.' : l.summary, style: body(18)),
         ]),
       );
 }
@@ -239,7 +374,7 @@ class _QuizViewState extends State<QuizView> {
   void _next() {
     final total = widget.l.quiz.length;
     if (i == total - 1) {
-      app.finish(Result(widget.l.title, score, total));
+      app.finish(Result(widget.l.title, score, total, widget.l.id));
       setState(() => done = true);
     } else {
       setState(() {
@@ -252,7 +387,7 @@ class _QuizViewState extends State<QuizView> {
   @override
   Widget build(BuildContext context) {
     final qs = widget.l.quiz;
-    if (qs.isEmpty) return Box(child: Text('اختبار هذا الدرس سيُضاف قريبًا.', style: sans(17, c: C.muted)));
+    if (qs.isEmpty) return Box(child: Text('اختبار هذا الدرس هيتضاف قريبًا.', style: sans(17, c: C.muted)));
     if (done) {
       final r = score / qs.length;
       return Box(
