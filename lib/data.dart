@@ -357,6 +357,7 @@ class AppState extends ChangeNotifier {
   String phone = '';
   String governorate = 'القاهرة';
   String address = '';
+  String? avatar; // id الشخصية اللي اختارها الطالب (محفوظة في بيانات حسابه)
   bool isAdmin = false;
   int xp = 0;
   final results = <Result>[];
@@ -412,6 +413,8 @@ class AppState extends ChangeNotifier {
     email = u.email;
     final mailName = u.email?.split('@').first ?? 'طالبنا';
     name ??= pick(meta['name'], null, mailName);
+    final av = '${meta['avatar'] ?? ''}'.trim();
+    avatar = av.isEmpty ? null : av;
     try {
       final row = await sb.from('profiles').select().eq('id', u.id).maybeSingle();
       final p = row ?? const <String, dynamic>{};
@@ -536,7 +539,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _clear() {
-    name = email = _uid = null;
+    name = email = _uid = avatar = null;
     grade = 'الثالث الإعدادي';
     phone = '';
     governorate = 'القاهرة';
@@ -555,6 +558,16 @@ class AppState extends ChangeNotifier {
     }
     _clear();
     notifyListeners();
+  }
+
+  // بتغيّر شخصية الطالب فورًا، وبتحفظها في بيانات حسابه (من غير ما نحتاج أي تعديل في القاعدة)
+  Future<void> setAvatar(String id) async {
+    avatar = id;
+    notifyListeners();
+    if (!Config.live || sb.auth.currentUser == null) return;
+    try {
+      await sb.auth.updateUser(UserAttributes(data: {'avatar': id}));
+    } catch (_) {}
   }
 
   void finish(Result r) {

@@ -194,6 +194,17 @@ class _GradeCard extends StatelessWidget {
   final int i;
   const _GradeCard(this.i);
 
+  // أيقونة معبّرة لكل ملف (حسب ترتيب الصفوف في grades)
+  static const _icons = [
+    Icons.auto_stories_rounded, // الأول الإعدادي: بداية الرحلة
+    Icons.spellcheck_rounded, // الثاني الإعدادي: تثبيت القواعد
+    Icons.school_rounded, // الثالث الإعدادي: ختام المرحلة
+    Icons.rocket_launch_rounded, // الأول الثانوي: انطلاقة
+    Icons.psychology_rounded, // الثاني الثانوي: فهم وتعمّق
+    Icons.emoji_events_rounded, // الثالث الثانوي: مرحلة الحسم
+    Icons.history_edu_rounded, // الثانوية العامة (نظام قديم)
+  ];
+
   String _arIndex(int index) {
     const digits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
     final numStr = (index + 1).toString().padLeft(2, '0');
@@ -212,13 +223,46 @@ class _GradeCard extends StatelessWidget {
             color: h ? sticky : paper,
             angle: h ? 0 : (i.isEven ? -.025 : .025),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('ملف ${_arIndex(i)}', style: disp(34, w: FontWeight.w900, c: thread)),
+              Row(children: [
+                Text('ملف ${_arIndex(i)}', style: disp(34, w: FontWeight.w900, c: thread)),
+                const Spacer(),
+                AnimatedScale(
+                  scale: h ? 1.12 : 1,
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOutBack,
+                  child: AnimatedRotation(
+                    turns: h ? -.03 : 0,
+                    duration: const Duration(milliseconds: 250),
+                    child: Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        color: C.ink,
+                        shape: BoxShape.circle,
+                        boxShadow: [BoxShadow(color: Colors.black.withAlpha(h ? 90 : 50), blurRadius: h ? 18 : 10, offset: const Offset(0, 6))],
+                      ),
+                      child: Icon(_icons[i % _icons.length], color: C.amber, size: 30),
+                    ),
+                  ),
+                ),
+              ]),
               const SizedBox(height: 18),
               Text(grades[i], style: disp(24)),
               const SizedBox(height: 6),
               Text('دروس • اختبارات • ألعاب', style: sans(15, c: C.muted)),
               const SizedBox(height: 18),
-              Icon(h ? Icons.folder_open : Icons.folder, size: 34, color: C.brown),
+              Row(children: [
+                Icon(h ? Icons.folder_open_rounded : Icons.folder_rounded, size: 26, color: C.brown),
+                const SizedBox(width: 8),
+                Text('افتح الملف', style: sans(15, w: FontWeight.w700, c: C.brown)),
+                const Spacer(),
+                AnimatedSlide(
+                  offset: h ? const Offset(-.25, 0) : Offset.zero,
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOutCubic,
+                  child: const Icon(Icons.arrow_forward_rounded, size: 22, color: C.brown),
+                ),
+              ]),
             ]),
           ),
         ),
