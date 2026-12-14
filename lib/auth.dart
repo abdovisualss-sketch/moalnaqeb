@@ -17,7 +17,13 @@ class _AuthPageState extends State<AuthPage> {
   String? _errorMsg;
 
   final _k = GlobalKey<FormState>();
-  String name = '', grade = 'الثالث الإعدادي', email = '', password = '';
+  String name = '',
+      grade = grades.contains('الثالث الإعدادي') ? 'الثالث الإعدادي' : grades.first,
+      phone = '',
+      governorate = governorates.contains('القاهرة') ? 'القاهرة' : governorates.first,
+      address = '',
+      email = '',
+      password = '';
 
   SupabaseClient get _sb => Supabase.instance.client;
 
@@ -76,6 +82,9 @@ class _AuthPageState extends State<AuthPage> {
     });
 
     final cleanName = name.trim().isNotEmpty ? name.trim() : 'طالبنا';
+    final cleanPhone = phone.trim();
+    final cleanGov = governorate.trim();
+    final cleanAddress = address.trim();
     final cleanEmail = email.trim().toLowerCase();
 
     try {
@@ -83,7 +92,13 @@ class _AuthPageState extends State<AuthPage> {
         final res = await _sb.auth.signUp(
           email: cleanEmail,
           password: password,
-          data: {'name': cleanName, 'grade': grade},
+          data: {
+            'name': cleanName,
+            'grade': grade,
+            'phone': cleanPhone,
+            'governorate': cleanGov,
+            'address': cleanAddress,
+          },
         );
 
         if (res.session == null) {
@@ -92,7 +107,7 @@ class _AuthPageState extends State<AuthPage> {
           } catch (_) {}
         }
 
-        app.login(cleanName, grade);
+        app.login(cleanName, grade, cleanPhone, cleanGov, cleanAddress);
         await app.loadProfile();
       } else {
         await _sb.auth.signInWithPassword(email: cleanEmail, password: password);
@@ -135,10 +150,13 @@ class _AuthPageState extends State<AuthPage> {
             ),
           ),
           const SizedBox(height: 26),
-          _Seg(signup, (v) => setState(() {
-                signup = v;
-                _errorMsg = null;
-              })),
+          _Seg(
+            signup,
+            (v) => setState(() {
+              signup = v;
+              _errorMsg = null;
+            }),
+          ),
           const SizedBox(height: 22),
           AnimatedSize(
             duration: const Duration(milliseconds: 350),
@@ -154,6 +172,32 @@ class _AuthPageState extends State<AuthPage> {
                       onChanged: (v) => setState(() => grade = v!),
                       decoration: _dec('الصف الدراسي', Icons.school_outlined),
                     ),
+                    const SizedBox(height: 14),
+                    _f(
+                      'رقم الهاتف',
+                      Icons.phone_outlined,
+                      ltr: true,
+                      keyboardType: TextInputType.phone,
+                      on: (v) => phone = v,
+                      validator: (v) {
+                        final val = (v ?? '').trim();
+                        if (val.isEmpty) return 'مطلوب';
+                        if (val.length < 8) return 'أدخل رقم هاتف صحيح';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    DropdownButtonFormField<String>(
+                      value: governorate,
+                      items: [
+                        for (final gov in governorates)
+                          DropdownMenuItem(value: gov, child: Text(gov, style: sans(16, w: FontWeight.w700))),
+                      ],
+                      onChanged: (v) => setState(() => governorate = v!),
+                      decoration: _dec('المحافظة', Icons.location_city_outlined),
+                    ),
+                    const SizedBox(height: 14),
+                    _f('العنوان بالتفصيل', Icons.home_outlined, on: (v) => address = v),
                     const SizedBox(height: 14),
                   ])
                 : const SizedBox(width: double.infinity),
