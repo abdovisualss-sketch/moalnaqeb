@@ -9,7 +9,7 @@ class BootSplash extends StatelessWidget {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: ColoredBox(
-          color: const Color(0xFFE5A67C),
+          color: const Color(0xFF341706),
           child: Center(
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: 1, end: 1.5),

@@ -132,7 +132,7 @@ class _DlCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                   decoration: BoxDecoration(border: Border.all(color: C.muted), borderRadius: BorderRadius.circular(30)),
-                  child: Text('قريبًا', style: sans(15, w: FontWeight.w700, c: C.muted)),
+                  child: Text('تنزيل', style: sans(15, w: FontWeight.w700, c: C.muted)),
                 )
               else
                 Btn(d.button, () => _open(d.url), ink: true),
