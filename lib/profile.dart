@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:go_router/go_router.dart';
 import 'avatar.dart';
 import 'core.dart';
@@ -41,7 +41,7 @@ class ProfilePage extends StatelessWidget {
 
             // الصورة الشخصية (بالضغط عليها بتتغيّر)
             final avatar = Tooltip(
-              message: 'غيّر صورتك',
+              message: tr('غيّر صورتك'),
               child: Lift(
                 dy: -3,
                 onTap: () => showAvatarDialog(context),
@@ -302,7 +302,7 @@ class AchievementsPage extends StatelessWidget {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Reveal(
                 child: Row(children: [
-                  Text('إنجازاتي', style: disp(46, w: FontWeight.w900, c: C.cream)),
+                  Text('إنجازاتي', style: disp(46, w: FontWeight.w900, c: Th.head)),
                   const SizedBox(width: 14),
                   Float(amp: 6, child: const Icon(Icons.emoji_events_rounded, color: C.amber, size: 40)),
                 ]),
@@ -359,7 +359,7 @@ class AchievementsPage extends StatelessWidget {
                 child: Row(children: [
                   const Icon(Icons.military_tech_rounded, color: C.amber, size: 32),
                   const SizedBox(width: 10),
-                  Text('الشارات', style: disp(30, c: C.cream)),
+                  Text('الشارات', style: disp(30, c: Th.head)),
                 ]),
               ),
               const SizedBox(height: 16),

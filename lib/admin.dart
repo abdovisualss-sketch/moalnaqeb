@@ -1,7 +1,7 @@
 // لوحة المستر: إدارة الوحدات والدروس والاختبارات والألعاب + متابعة الطلاب.
 // الصفحة نفسها محمية في الراوتر، والصلاحية الفعلية بتتفرض من القاعدة (RLS في supabase/schema.sql).
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'config.dart';
 import 'core.dart';
 
@@ -265,7 +265,7 @@ class _AdminPageState extends State<AdminPage> {
           return Frame(
             path: '/admin',
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('لوحة المستر', style: disp(narrow(context) ? 34 : 46, w: FontWeight.w900, c: C.cream)),
+              Text('لوحة المستر', style: disp(narrow(context) ? 34 : 46, w: FontWeight.w900, c: Th.head)),
               const SizedBox(height: 16),
               if (!Config.live) ...[
                 Container(

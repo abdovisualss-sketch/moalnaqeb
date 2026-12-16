@@ -1,6 +1,6 @@
 // عالم "أوضة التحقيق": لوحة وخيوط وورق مثبّت وعناصر ثلاثية الأبعاد
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'core.dart';
 
 const paper = Color(0xFFF2E2BD);
@@ -57,7 +57,7 @@ class Paper extends StatelessWidget {
                 Color.lerp(color, C.brown, .14)!,
               ]),
               borderRadius: BorderRadius.circular(8),
-              boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 24, offset: Offset(8, 14))],
+              boxShadow: [BoxShadow(color: Th.shadow, blurRadius: 24, offset: const Offset(8, 14))],
             ),
             child: child,
           ),

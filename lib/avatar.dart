@@ -3,13 +3,14 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:image_picker/image_picker.dart';
 import 'core.dart';
 import 'scene.dart';
 
 // أرقام عربية (٠١٢٣…) عشان الأرقام تبقى موحّدة في كل الصفحات
 String arNum(Object n) {
+  if (prefs.isEn) return '$n';
   const d = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
   return '$n'.split('').map((ch) {
     final i = int.tryParse(ch);
@@ -236,7 +237,7 @@ class LevelProgress extends StatelessWidget {
                 end: 0,
                 bottom: (_height - _flag) / 2,
                 child: Tooltip(
-                  message: 'المستوى ${arNum(level + 1)}',
+                  message: tr('المستوى ${arNum(level + 1)}'),
                   child: Container(
                     width: _flag,
                     height: _flag,

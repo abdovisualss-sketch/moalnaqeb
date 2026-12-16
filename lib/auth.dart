@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:go_router/go_router.dart';
 import 'core.dart';
 
@@ -14,6 +14,9 @@ class _AuthPageState extends State<AuthPage> {
   bool _loading = false;
   bool _obscurePass = true;
   String? _errorMsg;
+  bool forgot = false, keep = true, _verified = false;
+  String? _sentTo; // البريد اللي اتبعتله كود الاستعادة
+  String code = '';
 
   final _k = GlobalKey<FormState>();
   String name = '',
@@ -28,7 +31,7 @@ class _AuthPageState extends State<AuthPage> {
     OutlineInputBorder b(Color c, [double w = 1]) =>
         OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c, width: w));
     return InputDecoration(
-      labelText: l,
+      labelText: tr(l),
       labelStyle: sans(15, c: C.muted),
       prefixIcon: Icon(i, color: C.brown),
       suffixIcon: suffix,
@@ -55,7 +58,7 @@ class _AuthPageState extends State<AuthPage> {
         textDirection: ltr ? TextDirection.ltr : null,
         keyboardType: keyboardType,
         onChanged: on,
-        validator: validator ?? ((v) => (v == null || v.trim().isEmpty) ? 'مطلوب' : null),
+        validator: validator ?? ((v) => (v == null || v.trim().isEmpty) ? tr('مطلوب') : null),
         style: sans(16, w: FontWeight.w700),
         decoration: _dec(
           label,
@@ -69,6 +72,26 @@ class _AuthPageState extends State<AuthPage> {
         ),
       );
 
+  void _setForgot(bool v) {
+    if (_verified) app.signOut(); // ساب الخطوة في نصها
+    setState(() {
+      forgot = v;
+      signup = false;
+      _verified = false;
+      _sentTo = null;
+      _errorMsg = null;
+      code = password = '';
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_verified) app.signOut();
+    super.dispose();
+  }
+
+  Widget _link(String t, VoidCallback on) => Lift(dy: -2, onTap: on, builder: (h) => AText(t, sans(14, w: FontWeight.w700, c: h ? C.brown : C.muted)));
+
   Future<void> _submit() async {
     if (_loading) return;
     if (!_k.currentState!.validate()) return;
@@ -78,41 +101,63 @@ class _AuthPageState extends State<AuthPage> {
       _errorMsg = null;
     });
 
-    final cleanName = name.trim().isNotEmpty ? name.trim() : 'طالبنا';
-    final error = signup
-        ? await app.signUp(cleanName, grade, email, password,
-            phone: phone.trim(), governorate: governorate.trim(), address: address.trim())
-        : await app.signIn(email, password);
+    String? error;
+    if (!forgot) {
+      await app.setKeepLogin(signup || keep);
+      final cleanName = name.trim().isNotEmpty ? name.trim() : 'طالبنا';
+      error = signup
+          ? await app.signUp(cleanName, grade, email, password,
+              phone: phone.trim(), governorate: governorate.trim(), address: address.trim())
+          : await app.signIn(email, password);
+    } else if (_sentTo == null) {
+      error = await app.sendResetCode(email);
+      if (error == null) _sentTo = email;
+    } else {
+      if (!_verified) {
+        error = await app.verifyResetCode(_sentTo!, code);
+        _verified = error == null;
+      }
+      if (_verified) {
+        error = await app.setNewPassword(password);
+        if (error == null) await app.setKeepLogin(true);
+      }
+    }
 
     if (!mounted) return;
+    final done = error == null && (!forgot || _verified);
+    if (done) _verified = false;
     setState(() {
       _loading = false;
       _errorMsg = error;
     });
-    if (error == null) context.go(app.isAdmin ? '/admin' : '/profile');
+    if (done) context.go(app.isAdmin ? '/admin' : '/profile');
   }
 
   Widget _form() => Form(
         key: _k,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Reveal(child: Text(signup ? 'إنشاء حساب جديد' : 'أهلًا بعودتك', style: disp(36))),
+          Reveal(child: Text(forgot ? 'نسيت كلمة السر؟' : (signup ? 'إنشاء حساب جديد' : 'أهلًا بعودتك'), style: disp(36))),
           const SizedBox(height: 8),
           Reveal(
             delay: 80,
             child: Text(
-              signup ? 'سجّل بياناتك لنحفظ تقدّمك وإنجازاتك.' : 'سجّل دخولك وكمّل من حيث وقفت.',
+              forgot
+                  ? (_sentTo == null ? 'اكتب بريدك وهنبعتلك كود تغيّر بيه كلمة السر.' : 'اكتب الكود اللي وصلك على بريدك وكلمة السر الجديدة.')
+                  : (signup ? 'سجّل بياناتك لنحفظ تقدّمك وإنجازاتك.' : 'سجّل دخولك وكمّل من حيث وقفت.'),
               style: sans(17, c: C.muted),
             ),
           ),
           const SizedBox(height: 26),
-          _Seg(
-            signup,
-            (v) => setState(() {
-              signup = v;
-              _errorMsg = null;
-            }),
-          ),
-          const SizedBox(height: 22),
+          if (!forgot) ...[
+            _Seg(
+              signup,
+              (v) => setState(() {
+                signup = v;
+                _errorMsg = null;
+              }),
+            ),
+            const SizedBox(height: 22),
+          ],
           AnimatedSize(
             duration: const Duration(milliseconds: 350),
             curve: Curves.easeOutCubic,
@@ -136,8 +181,8 @@ class _AuthPageState extends State<AuthPage> {
                       on: (v) => phone = v,
                       validator: (v) {
                         final val = (v ?? '').trim();
-                        if (val.isEmpty) return 'مطلوب';
-                        if (val.length < 8) return 'أدخل رقم هاتف صحيح';
+                        if (val.isEmpty) return tr('مطلوب');
+                        if (val.length < 8) return tr('أدخل رقم هاتف صحيح');
                         return null;
                       },
                     ),
@@ -157,7 +202,7 @@ class _AuthPageState extends State<AuthPage> {
                   ])
                 : const SizedBox(width: double.infinity),
           ),
-          _f(
+          KeyedSubtree(key: const ValueKey('mail'), child: _f(
             'البريد الإلكتروني (Gmail)',
             Icons.email_outlined,
             ltr: true,
@@ -165,23 +210,56 @@ class _AuthPageState extends State<AuthPage> {
             on: (v) => email = v,
             validator: (v) {
               final val = (v ?? '').trim();
-              if (val.isEmpty) return 'مطلوب';
-              if (!val.contains('@') || !val.contains('.')) return 'أدخل بريدًا إلكترونيًا صحيحًا';
+              if (val.isEmpty) return tr('مطلوب');
+              if (!val.contains('@') || !val.contains('.')) return tr('أدخل بريدًا إلكترونيًا صحيحًا');
               return null;
             },
-          ),
+          )),
+          if (forgot && _sentTo != null) ...[
+            const SizedBox(height: 14),
+            KeyedSubtree(
+              key: const ValueKey('code'),
+              child: _f('كود التأكيد', Icons.pin_outlined,
+                  ltr: true,
+                  keyboardType: TextInputType.number,
+                  on: (v) => code = v,
+                  validator: (v) => (v ?? '').trim().length < 6 ? tr('اكتب الكود كامل') : null),
+            ),
+          ],
+          if (!forgot || _sentTo != null) ...[
           const SizedBox(height: 14),
-          _f(
-            'كلمة المرور',
+          KeyedSubtree(key: ValueKey('pass$forgot'), child: _f(
+            forgot ? 'كلمة المرور الجديدة' : 'كلمة المرور',
             Icons.lock_outline,
             obscure: _obscurePass,
             isPassword: true,
             on: (v) => password = v,
             validator: (v) {
-              if (v == null || v.length < 6) return 'كلمة المرور ٦ أحرف أو أرقام على الأقل';
+              if (v == null || v.length < 6) return tr('كلمة المرور ٦ أحرف أو أرقام على الأقل');
               return null;
             },
-          ),
+          )),
+          ],
+          if (!signup && !forgot) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              Checkbox(
+                value: keep,
+                activeColor: C.amber,
+                checkColor: C.ink,
+                side: const BorderSide(color: C.brown, width: 1.5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                onChanged: (v) => setState(() => keep = v!),
+              ),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => keep = !keep),
+                  child: Text('ابقَني مسجّل الدخول', style: sans(14, w: FontWeight.w700)),
+                ),
+              ),
+              _link('هل نسيت كلمة السر؟', () => _setForgot(true)),
+            ]),
+          ],
           if (_errorMsg != null) ...[
             const SizedBox(height: 14),
             Container(
@@ -196,9 +274,20 @@ class _AuthPageState extends State<AuthPage> {
           ],
           const SizedBox(height: 26),
           Btn(
-            _loading ? 'جاري التنفيذ...' : (signup ? 'إنشاء الحساب' : 'تسجيل الدخول'),
+            _loading
+                ? 'جاري التنفيذ...'
+                : forgot
+                    ? (_sentTo == null ? 'ابعتلي الكود' : 'غيّر كلمة السر')
+                    : (signup ? 'إنشاء الحساب' : 'تسجيل الدخول'),
             _submit,
           ),
+          if (forgot) ...[
+            const SizedBox(height: 18),
+            Wrap(alignment: WrapAlignment.spaceBetween, spacing: 16, runSpacing: 10, children: [
+              _link('الرجوع لتسجيل الدخول', () => _setForgot(false)),
+              if (_sentTo != null && !_verified) _link('إرسال الكود تاني', () => setState(() => _sentTo = null)),
+            ]),
+          ],
         ]),
       );
 
@@ -247,7 +336,7 @@ class _Seg extends StatelessWidget {
         decoration: BoxDecoration(color: C.line, borderRadius: BorderRadius.circular(40)),
         child: Stack(children: [
           AnimatedAlign(
-            alignment: signup ? Alignment.centerRight : Alignment.centerLeft,
+            alignment: signup ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
             duration: const Duration(milliseconds: 320),
             curve: Curves.easeOutCubic,
             child: FractionallySizedBox(

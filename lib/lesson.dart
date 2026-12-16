@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:go_router/go_router.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import 'core.dart';
@@ -157,12 +157,12 @@ class _LessonPageState extends State<LessonPage> {
     final mainCol = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       chips,
       const SizedBox(height: 18),
-      Text('$grade  ›  ${unit?.title ?? ''}  ›  ${lesson.title}', style: sans(14, c: Colors.white70)),
+      Text('$grade  ›  ${unit?.title ?? ''}  ›  ${lesson.title}', style: sans(14, c: Th.fg2)),
       const SizedBox(height: 14),
       Reveal(key: ValueKey('v${lesson.id}'), child: LessonPlayer(key: ValueKey(lesson.id), lesson: lesson)),
       const SizedBox(height: 22),
       Wrap(spacing: 16, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text(lesson.title, style: disp(n ? 26 : 34, c: C.cream)),
+        Text(lesson.title, style: disp(n ? 26 : 34, c: Th.head)),
         DoneToggle(lesson),
       ]),
       const SizedBox(height: 16),
@@ -221,9 +221,9 @@ class DoneToggle extends StatelessWidget {
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         decoration: BoxDecoration(
-          color: done ? C.amber : (h ? Colors.white12 : Colors.transparent),
+          color: done ? C.amber : (h ? Th.fill : Colors.transparent),
           borderRadius: BorderRadius.circular(30),
-          border: Border.all(color: done ? C.amber : Colors.white54, width: 1.5),
+          border: Border.all(color: done ? C.amber : Th.edge, width: 1.5),
           boxShadow: [if (done) BoxShadow(color: C.amber.withAlpha(90), blurRadius: 22, offset: const Offset(0, 8))],
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -231,10 +231,10 @@ class DoneToggle extends StatelessWidget {
             scale: done ? 1 : .85,
             duration: const Duration(milliseconds: 400),
             curve: Curves.elasticOut,
-            child: Icon(done ? Icons.check_circle : Icons.circle_outlined, size: 22, color: done ? C.ink : Colors.white),
+            child: Icon(done ? Icons.check_circle : Icons.circle_outlined, size: 22, color: done ? C.ink : Th.fg),
           ),
           const SizedBox(width: 8),
-          AText(done ? 'تم إنهاء الدرس' : 'علّم الدرس كمكتمل', sans(15, w: FontWeight.w700, c: done ? C.ink : Colors.white)),
+          AText(done ? 'تم إنهاء الدرس' : 'علّم الدرس كمكتمل', sans(15, w: FontWeight.w700, c: done ? C.ink : Th.fg)),
         ]),
       ),
     );

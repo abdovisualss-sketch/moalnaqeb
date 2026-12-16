@@ -1,11 +1,15 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:go_router/go_router.dart';
 import 'config.dart';
 import 'data.dart';
+import 'i18n.dart';
+import 'prefs.dart';
 import 'scene.dart';
 
 export 'data.dart';
+export 'i18n.dart';
+export 'prefs.dart';
 
 class C {
   static const ink = Color(0xFF14110F);
@@ -17,6 +21,23 @@ class C {
   static const line = Color(0xFFE6DACA);
   static const green = Color(0xFF3F8F5B);
   static const red = Color(0xFFC0483A);
+}
+
+// ألوان بتتغيّر مع الوضع (داكن/فاتح). الوضع الداكن = الشكل الأصلي بالظبط.
+// بنستخدمها في أي نص أو عنصر مرسوم مباشرة فوق خلفية الموقع (مش جوه كروت الورق).
+class Th {
+  static bool get dark => prefs.dark;
+  static Color get bg => dark ? C.ink : C.cream;
+  static Color get head => dark ? C.cream : C.ink; // عناوين فوق الخلفية
+  static Color get fg => dark ? Colors.white : C.ink; // نص رئيسي فوق الخلفية
+  static Color get fg2 => dark ? Colors.white70 : C.muted; // نص ثانوي فوق الخلفية
+  static Color get accent => dark ? C.amber : C.brown; // لون تمييز للنص الصغير
+  static Color get fill => dark ? Colors.white12 : const Color(0x0F000000);
+  static Color get fillHover => dark ? Colors.white24 : const Color(0x1F000000);
+  static Color get line => dark ? Colors.white24 : const Color(0x33000000);
+  static Color get edge => dark ? Colors.white54 : Colors.black45;
+  static Color get shade => dark ? Colors.black26 : const Color(0x14503A1E); // شريط الميزات
+  static Color get shadow => dark ? const Color(0x99000000) : const Color(0x4D3B2714); // ظل الكروت
 }
 
 TextStyle sans(double s, {FontWeight w = FontWeight.w300, Color c = C.ink, double h = 1.5}) =>
@@ -296,8 +317,8 @@ InputDecoration fieldDec(String l, {IconData? icon, String? hint, bool multiline
   OutlineInputBorder b(Color c, [double w = 1]) =>
       OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c, width: w));
   return InputDecoration(
-    labelText: l,
-    hintText: hint,
+    labelText: tr(l),
+    hintText: hint == null ? null : tr(hint),
     hintStyle: sans(14, c: C.muted),
     labelStyle: sans(15, c: C.muted),
     alignLabelWithHint: multiline,
@@ -323,11 +344,11 @@ class TabChip extends StatelessWidget {
           duration: const Duration(milliseconds: 250),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
           decoration: BoxDecoration(
-            color: sel ? C.amber : (h ? Colors.white24 : Colors.white12),
+            color: sel ? C.amber : (h ? Th.fillHover : Th.fill),
             borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: sel ? C.amber : Colors.white24),
+            border: Border.all(color: sel ? C.amber : Th.line),
           ),
-          child: AText(t, sans(15, w: FontWeight.w700, c: sel ? C.ink : Colors.white)),
+          child: AText(t, sans(15, w: FontWeight.w700, c: sel ? C.ink : Th.fg)),
         ),
       );
 }
@@ -357,11 +378,11 @@ class Backdrop extends StatelessWidget {
   Widget build(BuildContext context) => Config.classicBoard
       ? CustomPaint(painter: const BoardPainter(), child: child)
       : DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [C.ink, Color(0xFF2A1E14), Color(0xFF3B2714)],
+            colors: Th.dark ? const [C.ink, Color(0xFF2A1E14), Color(0xFF3B2714)] : const [Color(0xFFFBF7EE), C.cream, Color(0xFFEBDDC2)],
           ),
         ),
         child: child,
@@ -381,6 +402,7 @@ List<_Tab> _tabs() => [
       const _Tab('إنجازاتي', '/achievements', Icons.emoji_events_outlined, Icons.emoji_events),
       const _Tab('حسابي', '/profile', Icons.person_outline, Icons.person),
       if (app.isAdmin) const _Tab('المستر', '/admin', Icons.admin_panel_settings_outlined, Icons.admin_panel_settings),
+      const _Tab('الإعدادات', '/settings', Icons.settings_outlined, Icons.settings),
     ];
 
 // شريط الكمبيوتر
@@ -395,8 +417,11 @@ class Nav extends StatelessWidget {
       'الدروس': '/lesson',
       'إنجازاتي': '/achievements',
       if (app.isAdmin) 'لوحة المستر': '/admin',
+      'الإعدادات': '/settings',
     };
-    return Wide(
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
+      child: Wide(
       child: SizedBox(
         height: 92,
         child: Row(children: [
@@ -412,7 +437,7 @@ class Nav extends StatelessWidget {
               child: Lift(
                 dy: -2,
                 onTap: () => context.go(e.value),
-                builder: (h) => AText(e.key, sans(16, w: FontWeight.w700, c: h ? C.amber : fg)),
+                builder: (h) => AText(e.key, sans(16, w: FontWeight.w700, c: h ? Th.accent : fg)),
               ),
             ),
           const SizedBox(width: 8),
@@ -421,7 +446,7 @@ class Nav extends StatelessWidget {
               : Btn('ابدأ مجانًا', () => context.go('/auth'), small: true),
         ]),
       ),
-    );
+    ));
   }
 }
 
@@ -466,11 +491,11 @@ class Frame extends StatelessWidget {
       );
 
   Widget _desktop(BuildContext context) => Scaffold(
-        backgroundColor: C.ink,
+        backgroundColor: Th.bg,
         body: SingleChildScrollView(
           child: Backdrop(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Nav(dark: true),
+              Nav(dark: Th.dark),
               _body(context),
               const SizedBox(height: 72),
               const Footer(),
@@ -480,9 +505,9 @@ class Frame extends StatelessWidget {
       );
 
   Widget _mobile(BuildContext context) => Scaffold(
-        backgroundColor: C.ink,
+        backgroundColor: Th.bg,
         appBar: AppBar(
-          backgroundColor: C.ink,
+          backgroundColor: Th.bg,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
@@ -491,7 +516,7 @@ class Frame extends StatelessWidget {
           titleSpacing: 20,
           title: GestureDetector(
             onTap: () => context.go('/'),
-            child: Image.asset('assets/images/logo_light.png', height: 38, alignment: AlignmentDirectional.centerStart),
+            child: Image.asset(Th.dark ? 'assets/images/logo_light.png' : 'assets/images/logo_dark.png', height: 38, alignment: AlignmentDirectional.centerStart),
           ),
           actions: [
             if (!app.loggedIn)
@@ -520,7 +545,7 @@ class BottomTabs extends StatelessWidget {
   bool _on(String p) => p == '/' ? path == '/' : path.startsWith(p);
   @override
   Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(color: Color(0xFF1B140F), border: Border(top: BorderSide(color: Colors.white12))),
+        decoration: BoxDecoration(color: Th.dark ? const Color(0xFF1B140F) : const Color(0xFFFFFBF2), border: Border(top: BorderSide(color: Th.dark ? Colors.white12 : C.line))),
         child: SafeArea(
           top: false,
           child: SizedBox(
@@ -539,10 +564,10 @@ class BottomTabs extends StatelessWidget {
                         height: 30,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(color: _on(t.path) ? C.amber : Colors.transparent, borderRadius: BorderRadius.circular(20)),
-                        child: Icon(_on(t.path) ? t.active : t.icon, size: 22, color: _on(t.path) ? C.ink : Colors.white70),
+                        child: Icon(_on(t.path) ? t.active : t.icon, size: 22, color: _on(t.path) ? C.ink : (Th.dark ? Colors.white70 : C.muted)),
                       ),
                       const SizedBox(height: 4),
-                      AText(t.label, sans(12, w: FontWeight.w700, c: _on(t.path) ? C.amber : Colors.white70)),
+                      FittedBox(fit: BoxFit.scaleDown, child: AText(t.label, sans(12, w: FontWeight.w700, c: _on(t.path) ? Th.accent : (Th.dark ? Colors.white70 : C.muted)))),
                     ]),
                   ),
                 ),

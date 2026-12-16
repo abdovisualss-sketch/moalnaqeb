@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config.dart';
 
@@ -406,6 +407,11 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     if (!Config.live) return;
+    // لو الطالب شال «ابقَني مسجّل الدخول» بنخرّجه أول ما التطبيق يتفتح من جديد
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (!(p.getBool('keep_login') ?? true)) await sb.auth.signOut();
+    } catch (_) {}
     _authSub = sb.auth.onAuthStateChange.listen((data) {
       final user = data.session?.user;
       if (data.event == AuthChangeEvent.signedOut) {
@@ -498,6 +504,10 @@ class AppState extends ChangeNotifier {
     if (m.contains('invalid login')) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
     if (m.contains('already registered') || m.contains('user already exists')) return 'هذا البريد مسجل مسبقاً، جرّب تسجيل الدخول.';
     if (m.contains('not confirmed')) return 'أكّد بريدك الإلكتروني الأول من الرسالة اللي وصلتك.';
+    if (m.contains('token has expired')) return 'الكود غير صحيح أو انتهت صلاحيته.';
+    if (m.contains('rate limit') || m.contains('security purposes')) return 'محاولات كتير. استنى شوية وجرّب تاني.';
+    if (m.contains('different from')) return 'اختار كلمة سر مختلفة عن القديمة.';
+    if (m.contains('not authorized') || m.contains('error sending')) return 'تعذّر إرسال الإيميل. حاول تاني بعد شوية.';
     if (m.contains('password')) return 'كلمة المرور ضعيفة، لازم ٦ حروف على الأقل.';
     return e.message;
   }
@@ -561,6 +571,38 @@ class AppState extends ChangeNotifier {
       return _offline;
     }
   }
+
+  Future<void> setKeepLogin(bool v) async {
+    try {
+      await (await SharedPreferences.getInstance()).setBool('keep_login', v);
+    } catch (_) {}
+  }
+
+  // ───── نسيت كلمة السر: كود على الإيميل ثم كلمة سر جديدة ─────
+  Future<String?> _authCall(Future<void> Function() f) async {
+    if (!Config.live) return _offline;
+    try {
+      await f();
+      return null;
+    } on AuthException catch (e) {
+      return _authMsg(e);
+    } catch (_) {
+      return _offline;
+    }
+  }
+
+  Future<String?> sendResetCode(String mail) => _authCall(() => sb.auth.resetPasswordForEmail(mail.trim().toLowerCase()));
+
+  Future<String?> verifyResetCode(String mail, String code) {
+    // الكيبورد العربي ممكن يكتب ٠-٩
+    final token = code.trim().replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}');
+    return _authCall(() => sb.auth.verifyOTP(email: mail.trim().toLowerCase(), token: token, type: OtpType.recovery));
+  }
+
+  Future<String?> setNewPassword(String pass) => _authCall(() async {
+        await sb.auth.updateUser(UserAttributes(password: pass));
+        await loadProfile();
+      });
 
   void _clear() {
     name = email = _uid = avatarUrl = null;

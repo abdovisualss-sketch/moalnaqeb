@@ -4,7 +4,7 @@
 //   كمبيوتر     ← تطبيق الأندرويد + الموقع
 // الروابط من lib/config.dart. أي رابط فاضي بيظهر معاه "قريبًا" بدل الزرار.
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:url_launcher/url_launcher.dart';
 import 'config.dart';
 import 'core.dart';
@@ -86,9 +86,9 @@ class DownloadSection extends StatelessWidget {
     return Wide(
       pad: 80,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Reveal(child: Text(title, style: disp(38, c: C.cream))),
+        Reveal(child: Text(title, style: disp(38, c: Th.head))),
         const SizedBox(height: 8),
-        Reveal(delay: 80, child: Text(sub, style: sans(18, c: Colors.white70, h: 1.7))),
+        Reveal(delay: 80, child: Text(sub, style: sans(18, c: Th.fg2, h: 1.7))),
         const SizedBox(height: 36),
         Grid(cols: targets.length, [
           for (var i = 0; i < targets.length; i++) Reveal(delay: i * 110, child: _DlCard(_info[targets[i]]!, suggested == targets[i])),
@@ -132,7 +132,7 @@ class _DlCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                   decoration: BoxDecoration(border: Border.all(color: C.muted), borderRadius: BorderRadius.circular(30)),
-                  child: Text('تنزيل', style: sans(15, w: FontWeight.w700, c: C.muted)),
+                  child: Text('قريبًا', style: sans(15, w: FontWeight.w700, c: C.muted)),
                 )
               else
                 Btn(d.button, () => _open(d.url), ink: true),

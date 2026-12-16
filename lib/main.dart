@@ -8,6 +8,7 @@ import 'core.dart';
 import 'home.dart';
 import 'lesson.dart';
 import 'profile.dart';
+import 'settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +17,7 @@ Future<void> main() async {
   }
   await app.init();
   await content.load();
+  await prefs.load();
   runApp(const NaqebApp());
 }
 
@@ -35,6 +37,7 @@ final _router = GoRouter(
     _page('/lesson', (s) => LessonPage(grade: int.tryParse(s.uri.queryParameters['g'] ?? ''), lessonId: s.uri.queryParameters['l'])),
     _page('/profile', (s) => const ProfilePage()),
     _page('/achievements', (s) => const AchievementsPage()),
+    _page('/settings', (s) => const SettingsPage()),
     _page('/admin', (s) => const AdminPage()),
   ],
 );
@@ -61,16 +64,25 @@ GoRoute _page(String path, Widget Function(GoRouterState s) build) => GoRoute(
 class NaqebApp extends StatelessWidget {
   const NaqebApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp.router(
-        title: 'منصة النقيب',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          fontFamily: 'ThmanyahSans',
-          colorScheme: ColorScheme.fromSeed(seedColor: C.amber),
-          scaffoldBackgroundColor: C.cream,
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: prefs, // الوضع وحجم الخط واللغة من صفحة الإعدادات
+        builder: (context, _) => MaterialApp.router(
+          title: 'منصة النقيب',
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            useMaterial3: true,
+            fontFamily: 'ThmanyahSans',
+            colorScheme: ColorScheme.fromSeed(seedColor: C.amber),
+            scaffoldBackgroundColor: C.cream,
+          ),
+          routerConfig: _router,
+          builder: (c, child) {
+            final mq = MediaQuery.of(c);
+            return MediaQuery(
+              data: mq.copyWith(textScaler: TextScaler.linear(mq.textScaler.scale(1) * prefs.fontScale)),
+              child: Directionality(textDirection: prefs.isEn ? TextDirection.ltr : TextDirection.rtl, child: child!),
+            );
+          },
         ),
-        routerConfig: _router,
-        builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
       );
 }

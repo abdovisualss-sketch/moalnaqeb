@@ -1,6 +1,6 @@
 // ألعاب الدرس: مطابقة + ترتيب جمل (المستر بيضيفها من لوحة المستر)
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:url_launcher/url_launcher.dart';
 import 'core.dart';
 import 'scene.dart';

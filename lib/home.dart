@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:go_router/go_router.dart';
 import 'core.dart';
 import 'download.dart';
@@ -58,15 +58,15 @@ class _HeroState extends State<_Hero> {
       Reveal(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(border: Border.all(color: C.amber), borderRadius: BorderRadius.circular(30)),
-          child: Text('مجاني بالكامل • للإعدادي والثانوية العامة', style: sans(14, w: FontWeight.w700, c: C.amber)),
+          decoration: BoxDecoration(border: Border.all(color: Th.accent), borderRadius: BorderRadius.circular(30)),
+          child: Text('مجاني بالكامل • للإعدادي والثانوية العامة', style: sans(14, w: FontWeight.w700, c: Th.accent)),
         ),
       ),
       const SizedBox(height: 22),
       Reveal(
         delay: 120,
         child: Text.rich(TextSpan(
-          style: disp(n ? 40 : 64, w: FontWeight.w900, c: Colors.white, h: 1.2),
+          style: disp(n ? 40 : 64, w: FontWeight.w900, c: Th.fg, h: 1.2),
           children: const [
             TextSpan(text: 'اتعلّم العربي صح،\nخطوة بخطوة — '),
             TextSpan(text: 'مجانًا', style: TextStyle(color: C.amber)),
@@ -77,14 +77,14 @@ class _HeroState extends State<_Hero> {
       Reveal(
         delay: 260,
         child: Text('دروس بالفيديو مرتبة، اختبار بعد كل درس، ألعاب تعليمية وامتحانات شاملة مع أ/ محمد النقيب.',
-            style: sans(n ? 17 : 19, c: Colors.white70, h: 1.8)),
+            style: sans(n ? 17 : 19, c: Th.fg2, h: 1.8)),
       ),
       const SizedBox(height: 30),
       Reveal(
         delay: 400,
         child: Wrap(spacing: 14, runSpacing: 14, children: [
           Btn('ابدأ رحلتك مجانًا', () => context.go('/auth')),
-          Btn('شاهد الدروس', () => context.go('/lesson'), outline: true, onDark: true),
+          Btn('شاهد الدروس', () => context.go('/lesson'), outline: true, onDark: Th.dark),
         ]),
       ),
       const SizedBox(height: 28),
@@ -95,7 +95,7 @@ class _HeroState extends State<_Hero> {
             Row(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.check_circle, color: C.amber, size: 20),
               const SizedBox(width: 8),
-              Text(t, style: sans(15, w: FontWeight.w700, c: Colors.white)),
+              Text(t, style: sans(15, w: FontWeight.w700, c: Th.fg)),
             ]),
         ]),
       ),
@@ -117,7 +117,7 @@ class _HeroState extends State<_Hero> {
                 Align(
                   alignment: const Alignment(-.6, -.26),
                   child: Tooltip(
-                    message: lit ? 'اطفي النور' : 'نوّر المكتب',
+                    message: tr(lit ? 'اطفي النور' : 'نوّر المكتب'),
                     child: MouseRegion(
                       cursor: SystemMouseCursors.click,
                       child: GestureDetector(
@@ -186,9 +186,9 @@ class _Grades extends StatelessWidget {
   Widget build(BuildContext context) => Wide(
         pad: 80,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Reveal(child: Text('اختر صفّك وابدأ', style: disp(38, c: C.cream))),
+          Reveal(child: Text('اختر صفّك وابدأ', style: disp(38, c: Th.head))),
           const SizedBox(height: 8),
-          Reveal(delay: 80, child: Text('كل صف له دروسه واختباراته وألعابه الخاصة.', style: sans(18, c: Colors.white70))),
+          Reveal(delay: 80, child: Text('كل صف له دروسه واختباراته وألعابه الخاصة.', style: sans(18, c: Th.fg2))),
           const SizedBox(height: 36),
           Grid([for (var i = 0; i < grades.length; i++) Reveal(delay: i * 110, child: _GradeCard(i))]),
         ]),
@@ -284,11 +284,11 @@ class _Features extends StatelessWidget {
   ];
   @override
   Widget build(BuildContext context) => Container(
-        color: Colors.black26,
+        color: Th.shade,
         child: Wide(
           pad: 80,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Reveal(child: Text('كل اللي تحتاجه في مكان واحد', style: disp(38, c: C.cream))),
+            Reveal(child: Text('كل اللي تحتاجه في مكان واحد', style: disp(38, c: Th.head))),
             const SizedBox(height: 36),
             Grid([for (var i = 0; i < items.length; i++) Reveal(delay: i * 110, child: _FeatureCard(items[i]))]),
           ]),
