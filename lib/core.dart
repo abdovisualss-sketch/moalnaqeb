@@ -399,6 +399,7 @@ class _Tab {
 List<_Tab> _tabs() => [
       const _Tab('الرئيسية', '/', Icons.home_outlined, Icons.home),
       const _Tab('الدروس', '/lesson', Icons.play_circle_outline, Icons.play_circle),
+      const _Tab('مهامي', '/tasks', Icons.check_circle_outline, Icons.check_circle),
       const _Tab('إنجازاتي', '/achievements', Icons.emoji_events_outlined, Icons.emoji_events),
       const _Tab('حسابي', '/profile', Icons.person_outline, Icons.person),
       if (app.isAdmin) const _Tab('المستر', '/admin', Icons.admin_panel_settings_outlined, Icons.admin_panel_settings),
@@ -415,6 +416,7 @@ class Nav extends StatelessWidget {
     final items = <String, String>{
       'الرئيسية': '/',
       'الدروس': '/lesson',
+      'مهامي': '/tasks',
       'إنجازاتي': '/achievements',
       if (app.isAdmin) 'لوحة المستر': '/admin',
       'الإعدادات': '/settings',
@@ -433,7 +435,7 @@ class Nav extends StatelessWidget {
           const Spacer(),
           for (final e in items.entries)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 1150 ? 8 : 16),
               child: Lift(
                 dy: -2,
                 onTap: () => context.go(e.value),

@@ -9,6 +9,7 @@ import 'home.dart';
 import 'lesson.dart';
 import 'profile.dart';
 import 'settings.dart';
+import 'tasks.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +28,7 @@ final _router = GoRouter(
   refreshListenable: app,
   redirect: (context, state) {
     final p = state.matchedLocation;
-    if (!app.loggedIn && (p == '/profile' || p == '/achievements')) return '/auth';
+    if (!app.loggedIn && (p == '/profile' || p == '/achievements' || p == '/tasks')) return '/auth';
     if (p == '/admin' && !app.isAdmin) return app.loggedIn ? '/' : '/auth';
     return null;
   },
@@ -37,6 +38,7 @@ final _router = GoRouter(
     _page('/lesson', (s) => LessonPage(grade: int.tryParse(s.uri.queryParameters['g'] ?? ''), lessonId: s.uri.queryParameters['l'])),
     _page('/profile', (s) => const ProfilePage()),
     _page('/achievements', (s) => const AchievementsPage()),
+    _page('/tasks', (s) => const TasksPage()),
     _page('/settings', (s) => const SettingsPage()),
     _page('/admin', (s) => const AdminPage()),
   ],
