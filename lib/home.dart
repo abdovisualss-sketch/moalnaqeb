@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'core.dart';
+import 'download.dart';
 import 'scene.dart';
 
 class HomePage extends StatelessWidget {
@@ -13,6 +14,7 @@ class HomePage extends StatelessWidget {
           _Hero(),
           _Grades(),
           _Features(),
+          DownloadSection(),
           _Cta(),
         ]),
       );
@@ -50,6 +52,8 @@ class _HeroState extends State<_Hero> {
   @override
   Widget build(BuildContext context) {
     final n = narrow(context);
+    // على الموبايل الورق صغير وهادي وورا الكلام، عشان مايغطيش العنوان
+    final papers = Positioned.fill(child: FlyingPapers(drift: mouse, scale: n ? .38 : 1, opacity: n ? .5 : 1));
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Reveal(
         child: Container(
@@ -156,6 +160,7 @@ class _HeroState extends State<_Hero> {
           ),
         ),
       ),
+      if (n) papers,
       Column(children: [
         Wide(
           pad: n ? 24 : 36,
@@ -169,7 +174,7 @@ class _HeroState extends State<_Hero> {
         ),
         const SizedBox(height: 40),
       ]),
-      Positioned.fill(child: FlyingPapers(drift: mouse)),
+      if (!n) papers,
     ]),
     );
   }

@@ -1,6 +1,7 @@
 // ألعاب الدرس: مطابقة + ترتيب جمل (المستر بيضيفها من لوحة المستر)
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'core.dart';
 import 'scene.dart';
 
@@ -21,7 +22,44 @@ class GameView extends StatelessWidget {
         ]),
       );
     }
+    if (g.type == 'link') return _LinkGame(g);
     return g.type == 'match' ? _MatchGame(g) : _OrderGame(g);
+  }
+}
+
+// لعبة برابط (مثلًا لعبة عملها المستر في Gemini): بتتفتح في صفحة جديدة
+class _LinkGame extends StatelessWidget {
+  final Game g;
+  const _LinkGame(this.g);
+
+  Future<void> _open(BuildContext context) async {
+    var ok = false;
+    try {
+      ok = await launchUrl(Uri.parse(g.items.first), mode: LaunchMode.externalApplication, webOnlyWindowName: '_blank');
+    } catch (_) {}
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّر فتح رابط اللعبة', style: sans(15, w: FontWeight.w700, c: Colors.white))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final host = Uri.tryParse(g.items.first)?.host ?? '';
+    return Box(
+      child: Column(children: [
+        Float(child: const Icon(Icons.sports_esports_rounded, size: 68, color: C.amber)),
+        const SizedBox(height: 12),
+        Text('لعبة الدرس جاهزة', style: disp(26)),
+        const SizedBox(height: 6),
+        Text('هتفتح اللعبة في صفحة جديدة. العب وارجع كمّل الدرس.', textAlign: TextAlign.center, style: sans(16, c: C.muted)),
+        const SizedBox(height: 22),
+        Btn('العب الآن', () => _open(context)),
+        if (host.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Directionality(textDirection: TextDirection.ltr, child: Text(host, style: sans(13, c: C.muted))),
+        ],
+      ]),
+    );
   }
 }
 

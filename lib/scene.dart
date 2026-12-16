@@ -120,7 +120,8 @@ class BoardPainter extends CustomPainter {
 
 class FlyingPapers extends StatefulWidget {
   final Offset drift;
-  const FlyingPapers({super.key, this.drift = Offset.zero});
+  final double scale, opacity; // على الموبايل: أصغر وأهدى عشان ماتغطيش الكلام
+  const FlyingPapers({super.key, this.drift = Offset.zero, this.scale = 1, this.opacity = 1});
   @override
   State<FlyingPapers> createState() => _FlyingState();
 }
@@ -145,16 +146,22 @@ class _FlyingState extends State<FlyingPapers> with SingleTickerProviderStateMix
                 for (final s in sheets)
                   Positioned(
                     left: b.maxWidth * s.$1 + widget.drift.dx * s.$3 * .3,
-                    top: b.maxHeight * s.$2 + math.sin((c.value + s.$4) * 2 * math.pi) * 18 + widget.drift.dy * s.$3 * .3,
+                    top: b.maxHeight * s.$2 + math.sin((c.value + s.$4) * 2 * math.pi) * 18 * widget.scale + widget.drift.dy * s.$3 * .3,
                     child: Transform(
                       alignment: Alignment.center,
                       transform: persp(math.sin((c.value + s.$4) * 2 * math.pi) * .8, math.cos((c.value + s.$4) * 2 * math.pi) * .9)..rotateZ(s.$4 * 3),
                       child: Container(
-                        width: s.$3,
-                        height: s.$3 * 1.3,
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFF3D6), Color(0xFFB79B6C)]),
-                          boxShadow: [BoxShadow(color: Colors.black45, blurRadius: 18, offset: Offset(10, 16))],
+                        width: s.$3 * widget.scale,
+                        height: s.$3 * 1.3 * widget.scale,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [const Color(0xFFFFF3D6).withAlpha((255 * widget.opacity).round()), const Color(0xFFB79B6C).withAlpha((255 * widget.opacity).round())],
+                          ),
+                          boxShadow: [
+                            BoxShadow(color: Colors.black.withAlpha((115 * widget.opacity).round()), blurRadius: 18 * widget.scale, offset: Offset(10, 16) * widget.scale),
+                          ],
                         ),
                       ),
                     ),

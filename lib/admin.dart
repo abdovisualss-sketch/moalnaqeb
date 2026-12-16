@@ -131,7 +131,7 @@ class _AdminPageState extends State<AdminPage> {
               Wrap(spacing: 14, runSpacing: 4, children: [
                 _tag(Icons.play_circle_outline, l.videoId.isEmpty ? 'بدون فيديو' : 'فيديو', l.videoId.isNotEmpty),
                 _tag(Icons.quiz_outlined, '${l.quiz.length} سؤال', l.quiz.isNotEmpty),
-                _tag(Icons.sports_esports_outlined, l.game == null ? 'بدون لعبة' : (l.game!.type == 'match' ? 'لعبة مطابقة' : 'لعبة ترتيب جمل'), l.game != null),
+                _tag(Icons.sports_esports_outlined, l.game == null ? 'بدون لعبة' : switch (l.game!.type) { 'match' => 'لعبة مطابقة', 'link' => 'لعبة برابط', _ => 'لعبة ترتيب جمل' }, l.game != null),
               ]),
             ]),
           ),
@@ -292,6 +292,42 @@ class _AdminPageState extends State<AdminPage> {
 }
 
 // ───────── إضافة / تعديل درس ─────────
+const _qTypes = {
+  'mcq': ('اختيار من متعدد', Icons.radio_button_checked),
+  'tf': ('صح وخطأ', Icons.rule_rounded),
+  'essay': ('مقالي', Icons.notes_rounded),
+};
+
+// مسودة سؤال أثناء التعديل (زي نماذج Google Forms)
+class _QDraft {
+  String type; // mcq | tf | essay
+  final TextEditingController q, extra; // extra = شرح الإجابة (اختياري/صح وخطأ) أو الإجابة النموذجية (مقالي)
+  final List<TextEditingController> opts;
+  int correct;
+  _QDraft({this.type = 'mcq', String text = '', String extraText = '', List<String> options = const ['', ''], this.correct = 0})
+      : q = TextEditingController(text: text),
+        extra = TextEditingController(text: extraText),
+        opts = [for (final o in options) TextEditingController(text: o)];
+
+  factory _QDraft.from(Q x) => _QDraft(
+        type: x.t,
+        text: x.q,
+        extraText: x.m,
+        options: (x.essay || x.t == 'tf' || x.o.length < 2) ? const ['', ''] : x.o,
+        correct: x.a < 0 ? 0 : x.a,
+      );
+
+  _QDraft copy() => _QDraft(type: type, text: q.text, extraText: extra.text, options: [for (final o in opts) o.text], correct: correct);
+
+  void dispose() {
+    q.dispose();
+    extra.dispose();
+    for (final o in opts) {
+      o.dispose();
+    }
+  }
+}
+
 class _LessonDialog extends StatefulWidget {
   final Unit unit;
   final Lesson? lesson;
@@ -304,8 +340,8 @@ class _LessonDialogState extends State<_LessonDialog> {
   late final TextEditingController title = TextEditingController(text: widget.lesson?.title ?? '');
   late final TextEditingController link = TextEditingController(text: widget.lesson?.videoId ?? '');
   late final TextEditingController summary = TextEditingController(text: widget.lesson?.summary ?? '');
-  late final TextEditingController quiz = TextEditingController(text: quizToText(widget.lesson?.quiz ?? const []));
   late final TextEditingController gameText = TextEditingController(text: gameToText(widget.lesson?.game));
+  late final List<_QDraft> qs = [for (final x in widget.lesson?.quiz ?? const <Q>[]) _QDraft.from(x)];
   late String gameType = widget.lesson?.game?.type ?? 'none';
   bool busy = false;
   String? err;
@@ -315,9 +351,78 @@ class _LessonDialogState extends State<_LessonDialog> {
     title.dispose();
     link.dispose();
     summary.dispose();
-    quiz.dispose();
     gameText.dispose();
+    for (final d in qs) {
+      d.dispose();
+    }
     super.dispose();
+  }
+
+  // ── تعديل الأسئلة ──
+  void _addQ(String type) => setState(() {
+        qs.add(_QDraft(type: type));
+        err = null;
+      });
+
+  Future<void> _removeQ(int i) async {
+    final d = qs[i];
+    final hasText = d.q.text.trim().isNotEmpty;
+    if (hasText && !await confirmDelete(context, 'هيتحذف سؤال رقم ${i + 1}.')) return;
+    setState(() => qs.removeAt(i));
+    d.dispose();
+  }
+
+  void _move(int i, int dir) {
+    final j = i + dir;
+    if (j < 0 || j >= qs.length) return;
+    setState(() {
+      final x = qs.removeAt(i);
+      qs.insert(j, x);
+    });
+  }
+
+  void _dup(int i) => setState(() => qs.insert(i + 1, qs[i].copy()));
+
+  void _setType(_QDraft d, String t) => setState(() {
+        d.type = t;
+        d.correct = t == 'tf' ? math.min(1, math.max(0, d.correct)) : (d.correct < d.opts.length ? d.correct : 0);
+      });
+
+  void _removeOpt(_QDraft d, int k) => setState(() {
+        d.opts.removeAt(k).dispose();
+        if (d.correct == k) {
+          d.correct = 0;
+        } else if (d.correct > k) {
+          d.correct--;
+        }
+      });
+
+  // بيحوّل المسودات لأسئلة حقيقية، ولو في مشكلة بيرجّع رسالة بالسؤال المقصود
+  (List<Q>, String?) _collect() {
+    final out = <Q>[];
+    for (var i = 0; i < qs.length; i++) {
+      final d = qs[i], n = i + 1;
+      final text = d.q.text.trim(), extra = d.extra.text.trim();
+      if (text.isEmpty) return (const [], 'سؤال $n: اكتب نص السؤال.');
+      if (d.type == 'essay') {
+        out.add(Q(text, const [], -1, t: 'essay', m: extra));
+      } else if (d.type == 'tf') {
+        out.add(Q(text, const ['صح', 'خطأ'], math.min(1, math.max(0, d.correct)), t: 'tf', m: extra));
+      } else {
+        final opts = <String>[];
+        var a = -1;
+        for (var k = 0; k < d.opts.length; k++) {
+          final o = d.opts[k].text.trim();
+          if (o.isEmpty) continue;
+          if (k == d.correct) a = opts.length;
+          opts.add(o);
+        }
+        if (opts.length < 2) return (const [], 'سؤال $n: محتاج اختيارين على الأقل.');
+        if (a < 0) return (const [], 'سؤال $n: علّم الإجابة الصحيحة (لازم تكون اختيار مكتوب).');
+        out.add(Q(text, opts, a, m: extra));
+      }
+    }
+    return (out, null);
   }
 
   Future<void> _save() async {
@@ -332,6 +437,15 @@ class _LessonDialogState extends State<_LessonDialog> {
       setState(() => err = 'رابط اليوتيوب مش مظبوط.');
       return;
     }
+    final (quizList, qErr) = _collect();
+    if (qErr != null) {
+      setState(() => err = qErr);
+      return;
+    }
+    if (gameType == 'link' && cleanUrl(gameText.text) == null) {
+      setState(() => err = 'رابط اللعبة مش مظبوط. لازم يبدأ بـ https://');
+      return;
+    }
     setState(() {
       busy = true;
       err = null;
@@ -343,7 +457,7 @@ class _LessonDialogState extends State<_LessonDialog> {
         title: t,
         videoId: vid,
         summary: summary.text.trim(),
-        quiz: parseQuiz(quiz.text),
+        quiz: quizList,
         game: gameType == 'none' ? null : parseGame(gameType, gameText.text),
       ));
       if (mounted) Navigator.pop(context);
@@ -367,14 +481,159 @@ class _LessonDialogState extends State<_LessonDialog> {
         child: Text(t, style: disp(20)),
       );
 
+  Widget _ib(IconData i, String tip, VoidCallback? on, {Color color = C.brown}) => IconButton(
+        tooltip: tip,
+        onPressed: on,
+        visualDensity: VisualDensity.compact,
+        icon: Icon(i, size: 21, color: on == null ? C.line : color),
+      );
+
+  Widget _tfTile(_QDraft d, int v, String t, IconData ic) {
+    final isOn = d.correct == v;
+    final col = v == 0 ? C.green : C.red;
+    return Lift(
+      dy: -2,
+      onTap: () => setState(() => d.correct = v),
+      builder: (h) => AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          color: isOn ? col.withAlpha(30) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: isOn ? col : (h ? C.amber : C.line), width: 1.8),
+        ),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(ic, color: isOn ? col : C.muted),
+          const SizedBox(width: 8),
+          Text(t, style: sans(17, w: FontWeight.w900, c: isOn ? col : C.ink)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _qCard(int i) {
+    final d = qs[i];
+    final isEssay = d.type == 'essay';
+    return Container(
+      key: ObjectKey(d),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: C.line, width: 1.4),
+        boxShadow: [BoxShadow(color: Colors.black.withAlpha(10), blurRadius: 12, offset: const Offset(0, 4))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: C.ink, shape: BoxShape.circle),
+            child: Text('${i + 1}', style: sans(15, w: FontWeight.w900, c: C.amber)),
+          ),
+          const Spacer(),
+          _ib(Icons.arrow_upward_rounded, 'نقل لفوق', i == 0 ? null : () => _move(i, -1)),
+          _ib(Icons.arrow_downward_rounded, 'نقل لتحت', i == qs.length - 1 ? null : () => _move(i, 1)),
+          _ib(Icons.copy_rounded, 'تكرار السؤال', () => _dup(i)),
+          _ib(Icons.delete_outline, 'حذف السؤال', () => _removeQ(i), color: C.red),
+        ]),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          value: d.type,
+          isExpanded: true,
+          items: [
+            for (final e in _qTypes.entries)
+              DropdownMenuItem(
+                value: e.key,
+                child: Row(children: [
+                  Icon(e.value.$2, size: 20, color: C.brown),
+                  const SizedBox(width: 10),
+                  Text(e.value.$1, style: sans(15, w: FontWeight.w700)),
+                ]),
+              ),
+          ],
+          onChanged: (v) {
+            if (v != null) _setType(d, v);
+          },
+          decoration: fieldDec('نوع السؤال'),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: d.q,
+          minLines: 2,
+          maxLines: 6,
+          style: sans(16, w: FontWeight.w700, h: 1.6),
+          decoration: fieldDec('نص السؤال', multiline: true),
+          onChanged: (_) {
+            if (err != null) setState(() => err = null);
+          },
+        ),
+        const SizedBox(height: 12),
+        if (d.type == 'mcq') ...[
+          for (var k = 0; k < d.opts.length; k++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(children: [
+                IconButton(
+                  tooltip: 'الإجابة الصحيحة',
+                  onPressed: () => setState(() => d.correct = k),
+                  icon: Icon(d.correct == k ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: d.correct == k ? C.green : C.muted),
+                ),
+                Expanded(
+                  child: TextField(
+                    controller: d.opts[k],
+                    style: sans(15, w: FontWeight.w700),
+                    decoration: fieldDec('الاختيار ${k + 1}'),
+                    onChanged: (_) {
+                      if (err != null) setState(() => err = null);
+                    },
+                  ),
+                ),
+                if (d.opts.length > 2) IconButton(tooltip: 'حذف الاختيار', onPressed: () => _removeOpt(d, k), icon: const Icon(Icons.close, size: 20, color: C.muted)),
+              ]),
+            ),
+          if (d.opts.length < 6)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => setState(() => d.opts.add(TextEditingController())),
+                icon: const Icon(Icons.add, color: C.brown),
+                label: Text('إضافة اختيار', style: sans(14, w: FontWeight.w700, c: C.brown)),
+              ),
+            ),
+          _note('دوس على الدايرة جنب الاختيار الصحيح علشان تحدد الإجابة الصحيحة.'),
+        ],
+        if (d.type == 'tf') ...[
+          Row(children: [
+            Expanded(child: Padding(padding: const EdgeInsetsDirectional.only(end: 10), child: _tfTile(d, 0, 'صح', Icons.check_circle_outline))),
+            Expanded(child: _tfTile(d, 1, 'خطأ', Icons.cancel_outlined)),
+          ]),
+          _note('اختار هل العبارة صح ولا خطأ.'),
+        ],
+        if (isEssay) _note('السؤال المقالي مش بيتصحح تلقائي ومش بيتحسب في الدرجة. الطالب بيكتب إجابته وبعدين بيشوف الإجابة النموذجية.'),
+        const SizedBox(height: 10),
+        TextField(
+          controller: d.extra,
+          minLines: 1,
+          maxLines: 5,
+          style: sans(15, w: FontWeight.w700, h: 1.6),
+          decoration: fieldDec(isEssay ? 'الإجابة النموذجية (بتظهر للطالب بعد ما يكتب إجابته)' : 'شرح الإجابة (اختياري، بيظهر بعد ما الطالب يجاوب)', multiline: true),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final raw = link.text.trim();
     final vid = youtubeId(raw);
-    final blocks = quiz.text.split(RegExp(r'\r?\n\s*\r?\n')).where((b) => b.trim().isNotEmpty).length;
-    final qn = parseQuiz(quiz.text).length;
     final gameLines = gameText.text.split(RegExp(r'\r?\n')).where((l) => l.trim().isNotEmpty).length;
-    final gn = gameType == 'none' ? 0 : (parseGame(gameType, gameText.text)?.items.length ?? 0);
+    final gn = (gameType == 'none' || gameType == 'link') ? 0 : (parseGame(gameType, gameText.text)?.items.length ?? 0);
+    final urlRaw = gameText.text.trim();
+    final urlOk = cleanUrl(gameText.text) != null;
+    final nMcq = qs.where((d) => d.type == 'mcq').length, nTf = qs.where((d) => d.type == 'tf').length, nEssay = qs.where((d) => d.type == 'essay').length;
     final n = narrow(context);
 
     return Dialog(
@@ -415,31 +674,52 @@ class _LessonDialogState extends State<_LessonDialog> {
                 TextField(controller: summary, minLines: 4, maxLines: 10, style: body(16), decoration: fieldDec('اكتب الملخص هنا', multiline: true)),
                 _h('أسئلة الاختبار'),
                 Text(
-                  'اكتب السؤال في سطر وتحته الاختيارات (كل اختيار في سطر)، وحط علامة * قبل الإجابة الصحيحة، وسيب سطر فاضي بين كل سؤال والتاني.',
+                  'زي Google Forms: ضيف سؤال واختار نوعه (اختيار من متعدد، صح وخطأ، أو مقالي)، وعلّم الإجابة الصحيحة. وتقدر ترتّب الأسئلة وتكرّرها وتعدّلها وتحذفها في أي وقت.',
                   style: sans(14, c: C.muted, h: 1.7),
                 ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line)),
-                  child: Text('ما إعراب كلمة (محمدٌ) في جملة: حضرَ محمدٌ؟\n*فاعل مرفوع\nمفعول به منصوب\nمبتدأ مرفوع', style: sans(14, c: C.muted, h: 1.7)),
-                ),
-                const SizedBox(height: 10),
-                TextField(controller: quiz, minLines: 6, maxLines: 16, style: sans(15, w: FontWeight.w700, h: 1.7), decoration: fieldDec('الأسئلة', multiline: true), onChanged: (_) => setState(() {})),
-                if (blocks == 0) _note('لو مفيش أسئلة، الطالب هيشوف "اختبار الدرس هيتضاف قريبًا".'),
-                if (blocks > 0) _note('✓ تم التعرف على $qn سؤال'),
-                if (blocks > qn) _note('${blocks - qn} سؤال مش متعرّف عليه: لازم اختيارين على الأقل وعلامة * قبل الإجابة الصحيحة.', bad: true),
+                const SizedBox(height: 12),
+                if (qs.isEmpty) _note('مفيش أسئلة لسه. لو سيبتها فاضية الطالب هيشوف "اختبار الدرس هيتضاف قريبًا".'),
+                for (var i = 0; i < qs.length; i++) _qCard(i),
+                const SizedBox(height: 6),
+                Wrap(spacing: 10, runSpacing: 10, children: [
+                  Btn('+ اختيار من متعدد', () => _addQ('mcq'), small: true, outline: true),
+                  Btn('+ صح وخطأ', () => _addQ('tf'), small: true, outline: true),
+                  Btn('+ مقالي', () => _addQ('essay'), small: true, outline: true),
+                ]),
+                if (qs.isNotEmpty)
+                  _note('✓ ${qs.length} سؤال: $nMcq اختيار من متعدد، $nTf صح وخطأ، $nEssay مقالي${nEssay > 0 ? ' (المقالي مش بيتحسب في الدرجة)' : ''}'),
                 _h('لعبة الدرس'),
                 DropdownButtonFormField<String>(
                   value: gameType,
+                  isExpanded: true,
                   items: [
-                    for (final e in const {'none': 'بدون لعبة', 'match': 'مطابقة', 'order': 'ترتيب جمل'}.entries)
+                    for (final e in const {'none': 'بدون لعبة', 'link': 'رابط لعبة (Gemini أو أي موقع)', 'match': 'مطابقة', 'order': 'ترتيب جمل'}.entries)
                       DropdownMenuItem(value: e.key, child: Text(e.value, style: sans(16, w: FontWeight.w700))),
                   ],
-                  onChanged: (v) => setState(() => gameType = v ?? 'none'),
+                  onChanged: (v) => setState(() {
+                    final nv = v ?? 'none';
+                    if ((nv == 'link') != (gameType == 'link')) gameText.clear();
+                    gameType = nv;
+                    err = null;
+                  }),
                   decoration: fieldDec('نوع اللعبة', icon: Icons.sports_esports_outlined),
                 ),
-                if (gameType != 'none') ...[
+                if (gameType == 'link') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: gameText,
+                    textDirection: TextDirection.ltr,
+                    style: sans(15, w: FontWeight.w700),
+                    decoration: fieldDec('رابط اللعبة', icon: Icons.link, hint: 'https://...'),
+                    onChanged: (_) => setState(() => err = null),
+                  ),
+                  if (urlRaw.isEmpty)
+                    _note('اعمل اللعبة في Gemini وانسخ رابط المشاركة والصقه هنا. هتظهر للطالب بزرار "العب الآن" وتتفتح في صفحة جديدة.')
+                  else if (!urlOk)
+                    _note('الرابط مش مظبوط. لازم يبدأ بـ https://', bad: true)
+                  else
+                    _note('✓ تم التعرف على الرابط.'),
+                ] else if (gameType != 'none') ...[
                   const SizedBox(height: 10),
                   Text(
                     gameType == 'match'

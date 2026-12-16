@@ -510,13 +510,13 @@ class Frame extends StatelessWidget {
             ]),
           ),
         ),
-        bottomNavigationBar: _BottomTabs(path: path),
+        bottomNavigationBar: BottomTabs(path: path),
       );
 }
 
-class _BottomTabs extends StatelessWidget {
+class BottomTabs extends StatelessWidget {
   final String path;
-  const _BottomTabs({required this.path});
+  const BottomTabs({super.key, required this.path});
   bool _on(String p) => p == '/' ? path == '/' : path.startsWith(p);
   @override
   Widget build(BuildContext context) => Container(

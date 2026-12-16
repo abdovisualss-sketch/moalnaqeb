@@ -326,7 +326,18 @@ class QuizView extends StatefulWidget {
 class _QuizViewState extends State<QuizView> {
   int i = 0, score = 0;
   int? pick;
+  bool shown = false; // للمقالي: اتعرضت الإجابة النموذجية
   bool done = false;
+  final essay = TextEditingController();
+
+  // الأسئلة اللي بتتحسب في الدرجة (المقالي مش بيتحسب)
+  int get scored => widget.l.quiz.where((q) => !q.essay).length;
+
+  @override
+  void dispose() {
+    essay.dispose();
+    super.dispose();
+  }
 
   Widget _opt(Q q, int k) {
     final answered = pick != null;
@@ -374,22 +385,64 @@ class _QuizViewState extends State<QuizView> {
   void _next() {
     final total = widget.l.quiz.length;
     if (i == total - 1) {
-      app.finish(Result(widget.l.title, score, total, widget.l.id));
+      if (scored > 0) app.finish(Result(widget.l.title, score, scored, widget.l.id));
       setState(() => done = true);
     } else {
       setState(() {
         i++;
         pick = null;
+        shown = false;
+        essay.clear();
       });
     }
   }
+
+  String _kind(Q q) => q.essay ? 'سؤال مقالي' : (q.t == 'tf' ? 'صح أو خطأ' : 'اختيار من متعدد');
+
+  Widget _note(String title, String text, Color col, IconData ic) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: col.withAlpha(28), borderRadius: BorderRadius.circular(16), border: Border.all(color: col.withAlpha(120))),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(ic, color: col, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: sans(15, w: FontWeight.w900, c: col)),
+              const SizedBox(height: 4),
+              Text(text, style: sans(16, h: 1.7)),
+            ]),
+          ),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
     final qs = widget.l.quiz;
     if (qs.isEmpty) return Box(child: Text('اختبار هذا الدرس هيتضاف قريبًا.', style: sans(17, c: C.muted)));
     if (done) {
-      final r = score / qs.length;
+      final tot = scored;
+      final r = tot == 0 ? 1.0 : score / tot;
+      void again() => setState(() {
+            i = 0;
+            score = 0;
+            pick = null;
+            shown = false;
+            essay.clear();
+            done = false;
+          });
+      if (tot == 0) {
+        return Box(
+          child: Column(children: [
+            const Stamp('أحسنت', color: C.green),
+            const SizedBox(height: 22),
+            Text('خلّصت الأسئلة المقالية', style: disp(26)),
+            const SizedBox(height: 6),
+            Text('الأسئلة المقالية للمراجعة بس ومش بتتحسب في الدرجة.', textAlign: TextAlign.center, style: sans(16, c: C.muted)),
+            const SizedBox(height: 22),
+            Btn('راجع الأسئلة تاني', again),
+          ]),
+        );
+      }
       return Box(
         child: Column(children: [
           Stamp(r >= .6 ? 'تم حل القضية' : 'أعد التحقيق', color: r >= .6 ? C.green : thread),
@@ -398,7 +451,7 @@ class _QuizViewState extends State<QuizView> {
             v: r,
             size: 170,
             fg: r >= .6 ? C.green : C.amber,
-            child: Text('$score/${qs.length}', style: disp(38, w: FontWeight.w900)),
+            child: Text('$score/$tot', style: disp(38, w: FontWeight.w900)),
           ),
           const SizedBox(height: 18),
           Text(r == 1 ? 'ممتاز! درجة كاملة' : (r >= .6 ? 'أحسنت! أنت على الطريق الصحيح' : 'حاول مرة أخرى بعد مراجعة الشرح'), style: disp(26)),
@@ -406,18 +459,14 @@ class _QuizViewState extends State<QuizView> {
           Text('+${score * 10} نقطة خبرة', style: sans(17, w: FontWeight.w700, c: C.brown)),
           const SizedBox(height: 22),
           Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 12, children: [
-            Btn('أعد الاختبار', () => setState(() {
-                  i = 0;
-                  score = 0;
-                  pick = null;
-                  done = false;
-                })),
+            Btn('أعد الاختبار', again),
             Btn('إنجازاتي', () => context.go('/achievements'), outline: true),
           ]),
         ]),
       );
     }
     final q = qs[i];
+    final answered = q.essay ? shown : pick != null;
     return Box(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -427,17 +476,45 @@ class _QuizViewState extends State<QuizView> {
         ]),
         const SizedBox(height: 10),
         AnimBar(i / qs.length),
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(color: C.amber.withAlpha(40), borderRadius: BorderRadius.circular(20)),
+            child: Text(_kind(q), style: sans(13, w: FontWeight.w700, c: C.brown)),
+          ),
+        ),
+        const SizedBox(height: 12),
         Text(q.q, style: disp(26)),
         const SizedBox(height: 20),
-        for (var k = 0; k < q.o.length; k++) Padding(padding: const EdgeInsets.only(bottom: 10), child: _opt(q, k)),
-        const SizedBox(height: 10),
+        if (q.essay) ...[
+          TextField(
+            controller: essay,
+            enabled: !shown,
+            minLines: 4,
+            maxLines: 10,
+            style: sans(16, w: FontWeight.w700, h: 1.7),
+            decoration: fieldDec('اكتب إجابتك هنا', multiline: true),
+          ),
+          const SizedBox(height: 14),
+          if (!shown) Align(alignment: AlignmentDirectional.centerStart, child: Btn(q.m.isEmpty ? 'تم' : 'اعرض الإجابة النموذجية', () => setState(() => shown = true), small: true)),
+          if (shown && q.m.isNotEmpty) _note('الإجابة النموذجية', q.m, C.green, Icons.check_circle_outline),
+          if (shown && q.m.isEmpty) _note('تم', 'ده سؤال للمراجعة. قارن إجابتك بشرح المستر في الفيديو.', C.brown, Icons.edit_note_rounded),
+        ] else ...[
+          for (var k = 0; k < q.o.length; k++) Padding(padding: const EdgeInsets.only(bottom: 10), child: _opt(q, k)),
+          if (pick != null && q.m.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            _note('شرح الإجابة', q.m, C.brown, Icons.lightbulb_outline_rounded),
+          ],
+        ],
+        const SizedBox(height: 14),
         Align(
           alignment: AlignmentDirectional.centerEnd,
           child: AnimatedOpacity(
-            opacity: pick == null ? 0 : 1,
+            opacity: answered ? 1 : 0,
             duration: const Duration(milliseconds: 300),
-            child: IgnorePointer(ignoring: pick == null, child: Btn(i == qs.length - 1 ? 'عرض النتيجة' : 'التالي', _next)),
+            child: IgnorePointer(ignoring: !answered, child: Btn(i == qs.length - 1 ? (scored > 0 ? 'عرض النتيجة' : 'إنهاء') : 'التالي', _next)),
           ),
         ),
       ]),

@@ -1,6 +1,7 @@
 // النماذج + حالة التطبيق + التعامل مع Supabase (أو وضع تجريبي لو لسه مش مربوط).
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config.dart';
@@ -48,17 +49,26 @@ const governorates = [
 ];
 
 // ───────── النماذج ─────────
+// t: mcq = اختيار من متعدد | tf = صح وخطأ (الاختيارين: صح، خطأ) | essay = مقالي (من غير تصحيح تلقائي)
+// m: شرح الإجابة (للاختياري وصح/خطأ) أو الإجابة النموذجية (للمقالي)
 class Q {
   final String q;
   final List<String> o;
-  final int a; // رقم الإجابة الصحيحة
-  const Q(this.q, this.o, this.a);
-  Map<String, dynamic> toJson() => {'q': q, 'o': o, 'a': a};
-  factory Q.fromJson(Map<String, dynamic> j) =>
-      Q(j['q'] as String, [for (final x in (j['o'] as List)) '$x'], (j['a'] as num).toInt());
+  final int a; // رقم الإجابة الصحيحة (-1 للمقالي)
+  final String t, m;
+  const Q(this.q, this.o, this.a, {this.t = 'mcq', this.m = ''});
+  bool get essay => t == 'essay';
+  Map<String, dynamic> toJson() => {'q': q, 'o': o, 'a': a, if (t != 'mcq') 't': t, if (m.isNotEmpty) 'm': m};
+  factory Q.fromJson(Map<String, dynamic> j) => Q(
+        j['q'] as String,
+        [for (final x in ((j['o'] as List?) ?? const [])) '$x'],
+        ((j['a'] ?? -1) as num).toInt(),
+        t: '${j['t'] ?? 'mcq'}',
+        m: '${j['m'] ?? ''}',
+      );
 }
 
-// type: match = مطابقة (كل سطر: يمين = يسار) | order = ترتيب جمل (كل سطر جملة صحيحة)
+// type: match = مطابقة (كل سطر: يمين = يسار) | order = ترتيب جمل (كل سطر جملة صحيحة) | link = رابط لعبة خارجية (items[0] = الرابط)
 class Game {
   final String type;
   final List<String> items;
@@ -224,7 +234,19 @@ String quizToText(List<Q> qs) => qs
   return (a.isEmpty || b.isEmpty) ? null : (a, b);
 }
 
+// بيرجّع الرابط لو صالح (http/https)، غير كده null
+String? cleanUrl(String text) {
+  final t = text.trim().split(RegExp(r'\s+')).first;
+  final u = Uri.tryParse(t);
+  if (u == null || (u.scheme != 'https' && u.scheme != 'http') || !u.host.contains('.')) return null;
+  return t;
+}
+
 Game? parseGame(String type, String text) {
+  if (type == 'link') {
+    final u = cleanUrl(text);
+    return u == null ? null : Game('link', [u]);
+  }
   if (type != 'match' && type != 'order') return null;
   final items = <String>[];
   for (final l in _lines(text)) {
@@ -357,7 +379,8 @@ class AppState extends ChangeNotifier {
   String phone = '';
   String governorate = 'القاهرة';
   String address = '';
-  String? avatar; // id الشخصية اللي اختارها الطالب (محفوظة في بيانات حسابه)
+  String? avatarUrl; // رابط صورة الطالب في Supabase Storage (محفوظ في بيانات حسابه)
+  Uint8List? avatarBytes; // الصورة اللي لسه رافعها (للعرض الفوري وللوضع التجريبي)
   bool isAdmin = false;
   int xp = 0;
   final results = <Result>[];
@@ -413,8 +436,9 @@ class AppState extends ChangeNotifier {
     email = u.email;
     final mailName = u.email?.split('@').first ?? 'طالبنا';
     name ??= pick(meta['name'], null, mailName);
-    final av = '${meta['avatar'] ?? ''}'.trim();
-    avatar = av.isEmpty ? null : av;
+    final au = '${meta['avatar_url'] ?? ''}'.trim();
+    avatarUrl = au.isEmpty ? null : au;
+    avatarBytes = null;
     try {
       final row = await sb.from('profiles').select().eq('id', u.id).maybeSingle();
       final p = row ?? const <String, dynamic>{};
@@ -539,7 +563,8 @@ class AppState extends ChangeNotifier {
   }
 
   void _clear() {
-    name = email = _uid = avatar = null;
+    name = email = _uid = avatarUrl = null;
+    avatarBytes = null;
     grade = 'الثالث الإعدادي';
     phone = '';
     governorate = 'القاهرة';
@@ -560,13 +585,38 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // بتغيّر شخصية الطالب فورًا، وبتحفظها في بيانات حسابه (من غير ما نحتاج أي تعديل في القاعدة)
-  Future<void> setAvatar(String id) async {
-    avatar = id;
+  // بيرفع صورة الطالب (PNG مربّعة) على مخزن avatars في Supabase. بيرجّع رسالة خطأ أو null لو تمام.
+  Future<String?> setAvatarPhoto(Uint8List png) async {
+    final prevBytes = avatarBytes;
+    avatarBytes = png;
+    notifyListeners();
+    if (!Config.live || sb.auth.currentUser == null) return null; // وضع تجريبي: الصورة في الذاكرة بس
+    try {
+      final uid = sb.auth.currentUser!.id;
+      final path = '$uid/avatar.png';
+      await sb.storage.from('avatars').uploadBinary(path, png, fileOptions: const FileOptions(contentType: 'image/png', upsert: true, cacheControl: '3600'));
+      final url = '${sb.storage.from('avatars').getPublicUrl(path)}?v=${DateTime.now().millisecondsSinceEpoch}';
+      await sb.auth.updateUser(UserAttributes(data: {'avatar_url': url}));
+      avatarUrl = url;
+      notifyListeners();
+      return null;
+    } catch (e) {
+      debugPrint('avatar upload failed: $e');
+      avatarBytes = prevBytes;
+      notifyListeners();
+      return 'تعذّر رفع الصورة. جرّب تاني بعد شوية.';
+    }
+  }
+
+  Future<void> removeAvatarPhoto() async {
+    avatarBytes = null;
+    avatarUrl = null;
     notifyListeners();
     if (!Config.live || sb.auth.currentUser == null) return;
     try {
-      await sb.auth.updateUser(UserAttributes(data: {'avatar': id}));
+      final uid = sb.auth.currentUser!.id;
+      await sb.storage.from('avatars').remove(['$uid/avatar.png']);
+      await sb.auth.updateUser(UserAttributes(data: {'avatar_url': ''}));
     } catch (_) {}
   }
 

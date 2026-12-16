@@ -1,7 +1,7 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'core.dart';
-import 'scene.dart';
 
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key});
@@ -223,6 +223,8 @@ class _AuthPageState extends State<AuthPage> {
     );
     return Scaffold(
       backgroundColor: C.cream,
+      // على الموبايل: نفس التابات السفلية بتاعة باقي الصفحات (حسابي مظلّلة)
+      bottomNavigationBar: n ? const BottomTabs(path: '/profile') : null,
       body: n ? side : Row(children: [Expanded(flex: 5, child: side), const Expanded(flex: 4, child: _Brand())]),
     );
   }
@@ -258,53 +260,111 @@ class _Seg extends StatelessWidget {
       );
 }
 
-class _Threads extends CustomPainter {
-  const _Threads();
+// حافة موجة للإطار: الجزء اللي فوق الموجة بيبقى برّا الإطار، والباقي جواه بحوافه المدوّرة
+class _WaveClip extends CustomClipper<Path> {
+  static const amp = 18.0;
+  final double top, phase;
+  const _WaveClip(this.top, {this.phase = 0});
+
   @override
-  void paint(Canvas c, Size s) {
-    final pts = [Offset(0, s.height * .2), Offset(s.width * .65, s.height * .36), Offset(s.width * .25, s.height * .52), Offset(s.width, s.height * .12)];
-    final p = Paint()
-      ..strokeWidth = 2
-      ..color = thread;
-    for (var i = 0; i < pts.length - 1; i++) {
-      c.drawLine(pts[i], pts[i + 1], p);
-      c.drawCircle(pts[i + 1], 6, p);
+  Path getClip(Size s) {
+    const r = 36.0, n = 80;
+    double y(double x) => top + math.sin(x / s.width * 2 * math.pi * 1.5 + phase) * amp;
+    final p = Path()..moveTo(0, y(0));
+    for (var i = 1; i <= n; i++) {
+      final x = s.width * i / n;
+      p.lineTo(x, y(x));
     }
+    return p
+      ..lineTo(s.width, s.height - r)
+      ..arcToPoint(Offset(s.width - r, s.height), radius: const Radius.circular(r))
+      ..lineTo(r, s.height)
+      ..arcToPoint(Offset(0, s.height - r), radius: const Radius.circular(r))
+      ..close();
   }
 
   @override
-  bool shouldRepaint(_Threads old) => false;
+  bool shouldReclip(_WaveClip o) => o.top != top || o.phase != phase;
 }
 
+// كارت الصورة: إطار بحافة موجة والمستر طالع بدماغه من فوق الإطار.
+// محتاج assets/images/teacher_cutout.png (المستر مقصوص من الخلفية، PNG شفاف، متقصوص على حدود جسمه).
+// لو الملف مش موجود بيظهر teacher.jpg جوه الإطار بس.
 class _Brand extends StatelessWidget {
   const _Brand();
+
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.all(16),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(36),
-          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [C.ink, Color(0xFF2A1E14), Color(0xFF3B2714)]),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(
+          builder: (context, b) {
+            final h = b.maxHeight;
+            final frameTop = h * .34; // الموجة عند الجبهة تقريبًا: الشعر برا الإطار والوش جواه
+            final personTop = h * .03;
+            return Stack(children: [
+              // موجة دهبي ورا الإطار
+              Positioned.fill(
+                child: ClipPath(clipper: _WaveClip(frameTop - 16, phase: .8), child: const ColoredBox(color: C.amber)),
+              ),
+              Positioned.fill(
+                child: ClipPath(
+                  clipper: _WaveClip(frameTop),
+                  child: Stack(fit: StackFit.expand, children: [
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3B2714), C.ink]),
+                      ),
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(center: const Alignment(0, -.1), radius: .85, colors: [C.amber.withAlpha(80), C.amber.withAlpha(0)]),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+              Positioned(
+                top: personTop,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(36)),
+                  child: Stack(fit: StackFit.expand, children: [
+                    Image.asset(
+                      'assets/images/teacher_cutout.png',
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                      errorBuilder: (_, __, ___) => ClipPath(
+                        clipper: _WaveClip(frameTop - personTop),
+                        child: Image.asset('assets/images/teacher.jpg', fit: BoxFit.cover),
+                      ),
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0, .58, 1],
+                          colors: [C.ink.withAlpha(0), C.ink.withAlpha(0), C.ink.withAlpha(235)],
+                        ),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+              Positioned(
+                left: 44,
+                right: 44,
+                bottom: 44,
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('رحلتك مع العربية تبدأ من هنا', style: disp(36, w: FontWeight.w900, c: Colors.white)),
+                  const SizedBox(height: 12),
+                  Text('دروس مرتبة، اختبار بعد كل درس، وشارات تحفّزك تكمّل.', style: sans(18, c: Colors.white70, h: 1.8)),
+                ]),
+              ),
+            ]);
+          },
         ),
-        child: Stack(fit: StackFit.expand, children: [
-          Image.asset('assets/images/teacher.jpg', fit: BoxFit.cover, opacity: const AlwaysStoppedAnimation(.3)),
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [C.ink.withAlpha(120), C.ink]),
-            ),
-          ),
-          const CustomPaint(painter: _Threads()),
-          const FlyingPapers(),
-          Padding(
-            padding: const EdgeInsets.all(48),
-            child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Image.asset('assets/images/logo_light.png', height: 90),
-              const SizedBox(height: 24),
-              Text('رحلتك مع العربية تبدأ من هنا', style: disp(36, w: FontWeight.w900, c: Colors.white)),
-              const SizedBox(height: 14),
-              Text('دروس مرتبة، اختبار بعد كل درس، وشارات تحفّزك تكمّل.', style: sans(18, c: Colors.white70, h: 1.8)),
-            ]),
-          ),
-        ]),
       );
 }

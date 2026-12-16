@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'buddy.dart';
+import 'avatar.dart';
 import 'core.dart';
 import 'scene.dart';
 
@@ -36,18 +36,17 @@ class ProfilePage extends StatelessWidget {
           listenable: app,
           builder: (context, _) {
             final n = narrow(context);
-            final id = avatarIdOf(app);
             final scores = [for (final r in app.results) r.total == 0 ? 0 : r.score * 100 ~/ r.total];
             final int? avg = scores.isEmpty ? null : scores.reduce((a, b) => a + b) ~/ scores.length;
 
             // الصورة الشخصية (بالضغط عليها بتتغيّر)
             final avatar = Tooltip(
-              message: 'غيّر شخصيتك',
+              message: 'غيّر صورتك',
               child: Lift(
                 dy: -3,
-                onTap: () => showAvatarPicker(context),
+                onTap: () => showAvatarDialog(context),
                 builder: (h) => Stack(clipBehavior: Clip.none, children: [
-                  Avatar(id, size: n ? 96 : 116),
+                  UserAvatar(size: n ? 96 : 116),
                   PositionedDirectional(
                     end: -2,
                     bottom: 2,
@@ -60,7 +59,7 @@ class ProfilePage extends StatelessWidget {
                         shape: BoxShape.circle,
                         border: Border.all(color: C.ink, width: 3),
                       ),
-                      child: const Icon(Icons.edit_rounded, size: 17, color: C.ink),
+                      child: const Icon(Icons.photo_camera_rounded, size: 17, color: C.ink),
                     ),
                   ),
                 ]),
@@ -76,7 +75,7 @@ class ProfilePage extends StatelessWidget {
                 _Pill(Icons.military_tech_rounded, 'المستوى ${arNum(app.level)}', amber: true),
               ]),
               const SizedBox(height: 10),
-              BuddyProgress(value: app.progress, buddyId: id, level: app.level),
+              LevelProgress(value: app.progress, level: app.level),
               Row(children: [
                 Text('${arNum(xpInLevel)} من ١٠٠ نقطة', style: sans(14, w: FontWeight.w700, c: Colors.white70)),
                 const Spacer(),
@@ -86,7 +85,7 @@ class ProfilePage extends StatelessWidget {
 
             final buttons = <Widget>[
               if (app.isAdmin) Btn('لوحة المستر', () => context.go('/admin'), small: true),
-              Btn('غيّر شخصيتك', () => showAvatarPicker(context), small: true, outline: true, onDark: true),
+              Btn('غيّر صورتك', () => showAvatarDialog(context), small: true, outline: true, onDark: true),
               Btn('تسجيل الخروج', () async {
                 final router = GoRouter.of(context);
                 await app.signOut();
@@ -172,7 +171,7 @@ class ProfilePage extends StatelessWidget {
                 const SizedBox(height: 12),
                 if (app.results.isEmpty)
                   Row(children: [
-                    Buddy(id: id, size: 72, hop: .06),
+                    Container(width: 52, height: 52, decoration: const BoxDecoration(color: C.ink, shape: BoxShape.circle), child: const Icon(Icons.quiz_outlined, color: C.amber, size: 26)),
                     const SizedBox(width: 14),
                     Expanded(child: Text('لم تحل أي اختبار بعد — ابدأ بأول درس!', style: sans(16, c: C.muted))),
                   ]),
@@ -299,7 +298,6 @@ class AchievementsPage extends StatelessWidget {
         child: ListenableBuilder(
           listenable: app,
           builder: (context, _) {
-            final id = avatarIdOf(app);
             final got = medals.where((m) => m.test(app)).length;
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Reveal(
@@ -350,7 +348,7 @@ class AchievementsPage extends StatelessWidget {
                             Text('شارات مكتسبة', style: sans(18, c: Colors.white70)),
                           ]),
                         ),
-                        Buddy(id: id, size: 104, hop: .06, open: got == medals.length),
+                        Float(amp: 6, child: Icon(got == medals.length ? Icons.workspace_premium_rounded : Icons.emoji_events_rounded, size: 76, color: C.amber)),
                       ]),
                     ),
                   ),

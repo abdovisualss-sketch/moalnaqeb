@@ -11,5 +11,13 @@ class Config {
   // خلفية الموقع: false = التدرج الهادي | true = لوحة التحقيق (الورق والخيوط)
   static const bool classicBoard = false;
 
+  // دومين الموقع (من غير / في الآخر). تطبيق الأندرويد والكمبيوتر بيفتحوا الموقع ويحمّلوا منه.
+  static const webUrl = 'https://alnaqeb.online';
+
+  // ملفات التنزيل: حطها في فولدر web/downloads/ جوه المشروع، وتتنسخ مع build الموقع.
+  // سيب الاسم فاضي ('') لو الملف لسه مش جاهز، وهيظهر "قريبًا".
+  static const androidFile = 'downloads/alnaqeb.apk';
+  static const desktopFile = 'downloads/alnaqeb-setup.exe';
+
   static bool get live => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 }
