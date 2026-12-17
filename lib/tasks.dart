@@ -74,8 +74,30 @@ class FocusTimer extends ChangeNotifier {
   int left = 25 * 60;
   String? task;
   Timer? _t;
+  int workMin = 25, restMin = 5;
+  bool _loaded = false;
 
-  int get total => (onBreak ? 5 : 25) * 60;
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final p = await SharedPreferences.getInstance();
+      workMin = p.getInt('focus_work') ?? 25;
+      restMin = p.getInt('focus_rest') ?? 5;
+      if (!running) reset();
+    } catch (_) {}
+  }
+
+  Future<void> setMinutes(bool rest, int v) async {
+    final m = v.clamp(rest ? 1 : 5, rest ? 60 : 180);
+    rest ? restMin = m : workMin = m;
+    rest == onBreak ? reset() : notifyListeners();
+    try {
+      await (await SharedPreferences.getInstance()).setInt(rest ? 'focus_rest' : 'focus_work', m);
+    } catch (_) {}
+  }
+
+  int get total => (onBreak ? restMin : workMin) * 60;
   bool get running => _t != null;
 
   void start() {
@@ -129,6 +151,7 @@ class _TasksPageState extends State<TasksPage> {
   void initState() {
     super.initState();
     todos.load();
+    focus.load();
   }
 
   @override
@@ -187,7 +210,7 @@ class _TasksPageState extends State<TasksPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(color: on ? C.ink : Colors.white, borderRadius: BorderRadius.circular(30), border: Border.all(color: on || h ? C.amber : C.line)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null) ...[Icon(icon, size: 17, color: color), const SizedBox(width: 6)],
+            if (icon != null) ...[Icon(icon, size: 17, color: on ? C.amber : color), const SizedBox(width: 6)],
             Text(t, style: sans(14, w: FontWeight.w700, c: on ? Colors.white : C.ink)),
           ]),
         ),
@@ -201,12 +224,12 @@ class _TasksPageState extends State<TasksPage> {
         TextField(controller: input, onSubmitted: (_) => _add(), style: sans(16, w: FontWeight.w700), decoration: fieldDec('ضيف مهمة جديدة', icon: Icons.add_task_rounded)),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          _chip('النهارده', due == _today, () => setState(() => due = _today)),
-          _chip('بكرة', due == _day(_plus(1)), () => setState(() => due = _day(_plus(1)))),
-          _chip(custom ? arNum(due!) : 'تاريخ', custom, _pickDate),
-          _chip('من غير ميعاد', due == null, () => setState(() => due = null)),
+          _chip('النهارده', due == _today, () => setState(() => due = _today), icon: Icons.today_rounded),
+          _chip('بكرة', due == _day(_plus(1)), () => setState(() => due = _day(_plus(1))), icon: Icons.event_rounded),
+          _chip(custom ? arNum(due!) : 'تاريخ', custom, _pickDate, icon: Icons.calendar_month_rounded),
+          _chip('من غير ميعاد', due == null, () => setState(() => due = null), icon: Icons.event_busy_rounded),
           _chip(_priNames[pri], false, () => setState(() => pri = (pri + 1) % 3), icon: Icons.flag_rounded, color: _priColors[pri]),
-          Btn('إضافة', _add, small: true),
+          Btn('إضافة', _add, small: true, icon: Icons.add_rounded),
         ]),
       ]),
     );
@@ -242,8 +265,18 @@ class _TasksPageState extends State<TasksPage> {
     );
   }
 
+  Widget _step(IconData ic, String label, int v, int step, bool rest) => Row(children: [
+        Icon(ic, size: 20, color: C.brown),
+        const SizedBox(width: 8),
+        Expanded(child: Text(label, style: sans(14, w: FontWeight.w700))),
+        IconButton(visualDensity: VisualDensity.compact, onPressed: () => focus.setMinutes(rest, v - step), icon: const Icon(Icons.remove_circle_outline, color: C.brown)),
+        Text(arNum(v), style: sans(16, w: FontWeight.w900)),
+        IconButton(visualDensity: VisualDensity.compact, onPressed: () => focus.setMinutes(rest, v + step), icon: const Icon(Icons.add_circle_outline, color: C.brown)),
+      ]);
+
   Widget _timer(bool n) => Box(
         child: Column(children: [
+          Icon(focus.onBreak ? Icons.coffee_rounded : Icons.timer_rounded, color: C.brown, size: 30),
           Text(focus.onBreak ? 'وقت الراحة' : 'وقت التركيز', style: disp(22)),
           if (focus.task != null) Text(focus.task!, textAlign: TextAlign.center, style: sans(14, c: C.muted)),
           const SizedBox(height: 16),
@@ -255,9 +288,12 @@ class _TasksPageState extends State<TasksPage> {
           ),
           const SizedBox(height: 16),
           Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
-            Btn(focus.running ? 'إيقاف مؤقت' : 'ابدأ', focus.running ? focus.pause : focus.start, small: true),
-            Btn('من جديد', focus.reset, small: true, outline: true),
+            Btn(focus.running ? 'إيقاف مؤقت' : 'ابدأ', focus.running ? focus.pause : focus.start, small: true, icon: focus.running ? Icons.pause_rounded : Icons.play_arrow_rounded),
+            Btn('من جديد', focus.reset, small: true, outline: true, icon: Icons.replay_rounded),
           ]),
+          const Divider(height: 28, color: C.line),
+          _step(Icons.timer_outlined, 'دقايق التركيز', focus.workMin, 5, false),
+          _step(Icons.coffee_outlined, 'دقايق الراحة', focus.restMin, 1, true),
         ]),
       );
 
@@ -274,7 +310,7 @@ class _TasksPageState extends State<TasksPage> {
             final main = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _addBox(),
               const SizedBox(height: 20),
-              ChipBar(const ['اليوم', 'القادم', 'الكل', 'المكتملة'], view, (i) => setState(() => view = i)),
+              ChipBar(const ['اليوم', 'القادم', 'الكل', 'المكتملة'], view, (i) => setState(() => view = i), icons: const [Icons.wb_sunny_outlined, Icons.upcoming_outlined, Icons.inbox_outlined, Icons.task_alt_rounded]),
               const SizedBox(height: 16),
               Box(
                 pad: 16,
@@ -284,7 +320,11 @@ class _TasksPageState extends State<TasksPage> {
               ),
             ]);
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('مهامي', style: disp(n ? 34 : 46, w: FontWeight.w900, c: Th.head, h: 1.5)),
+              Row(children: [
+                Text('مهامي', style: disp(n ? 34 : 46, w: FontWeight.w900, c: Th.head, h: 1.5)),
+                const SizedBox(width: 12),
+                const Icon(Icons.checklist_rounded, color: C.amber, size: 40),
+              ]),
               const SizedBox(height: 10),
               Text(
                 todays.isEmpty

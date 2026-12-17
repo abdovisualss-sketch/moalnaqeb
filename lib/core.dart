@@ -63,6 +63,8 @@ final medals = [
   Medal('نجم المنصة', 'اجمع ١٠٠ نقطة', Icons.star_outline, (s) => s.xp >= 100),
   Medal('محترف', 'أنهِ ٣ اختبارات', Icons.workspace_premium_outlined, (s) => s.results.length >= 3),
   Medal('أسطورة', 'اجمع ٣٠٠ نقطة', Icons.military_tech_outlined, (s) => s.xp >= 300),
+  Medal('محقق مبتدئ', 'حل أول قضية إعراب', Icons.search_rounded, (s) => s.solvedCases.isNotEmpty),
+  Medal('محقق محترف', 'حل ٣ قضايا إعراب', Icons.policy_outlined, (s) => s.solvedCases.length >= 3),
 ];
 
 // ───────── الحركة ─────────
@@ -244,7 +246,8 @@ class Btn extends StatelessWidget {
   final String t;
   final VoidCallback onTap;
   final bool small, outline, onDark, ink;
-  const Btn(this.t, this.onTap, {super.key, this.small = false, this.outline = false, this.onDark = false, this.ink = false});
+  final IconData? icon;
+  const Btn(this.t, this.onTap, {super.key, this.small = false, this.outline = false, this.onDark = false, this.ink = false, this.icon});
   @override
   Widget build(BuildContext context) {
     final fg = outline ? (onDark ? Colors.white : C.ink) : C.ink;
@@ -271,7 +274,13 @@ class Btn extends StatelessWidget {
             border: outline ? Border.all(color: fg, width: 1.5) : null,
             boxShadow: [if (!outline && !ink && h) BoxShadow(color: C.amber.withAlpha(110), blurRadius: 24, offset: const Offset(0, 8))],
           ),
-          child: Text(t, textAlign: TextAlign.center, style: sans(small ? 15 : 17, w: FontWeight.w700, c: tc)),
+          child: icon == null
+              ? Text(t, textAlign: TextAlign.center, style: sans(small ? 15 : 17, w: FontWeight.w700, c: tc))
+              : Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(icon, color: tc, size: small ? 18 : 22),
+                  const SizedBox(width: 8),
+                  Text(t, style: sans(small ? 15 : 17, w: FontWeight.w700, c: tc)),
+                ]),
         );
       },
     );
@@ -335,7 +344,8 @@ class TabChip extends StatelessWidget {
   final String t;
   final bool sel;
   final VoidCallback on;
-  const TabChip(this.t, this.sel, this.on, {super.key});
+  final IconData? icon;
+  const TabChip(this.t, this.sel, this.on, {super.key, this.icon});
   @override
   Widget build(BuildContext context) => Lift(
         dy: -2,
@@ -348,7 +358,10 @@ class TabChip extends StatelessWidget {
             borderRadius: BorderRadius.circular(30),
             border: Border.all(color: sel ? C.amber : Th.line),
           ),
-          child: AText(t, sans(15, w: FontWeight.w700, c: sel ? C.ink : Th.fg)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[Icon(icon, size: 18, color: sel ? C.ink : Th.fg), const SizedBox(width: 7)],
+            AText(t, sans(15, w: FontWeight.w700, c: sel ? C.ink : Th.fg)),
+          ]),
         ),
       );
 }
@@ -358,10 +371,11 @@ class ChipBar extends StatelessWidget {
   final List<String> labels;
   final int selected;
   final ValueChanged<int> on;
-  const ChipBar(this.labels, this.selected, this.on, {super.key});
+  final List<IconData>? icons;
+  const ChipBar(this.labels, this.selected, this.on, {super.key, this.icons});
   @override
   Widget build(BuildContext context) {
-    final chips = [for (var i = 0; i < labels.length; i++) TabChip(labels[i], i == selected, () => on(i))];
+    final chips = [for (var i = 0; i < labels.length; i++) TabChip(labels[i], i == selected, () => on(i), icon: icons?[i])];
     if (!narrow(context)) return Wrap(spacing: 10, runSpacing: 10, children: chips);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

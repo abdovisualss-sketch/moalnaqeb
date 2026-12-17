@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 import 'config.dart';
+import 'cases.dart';
 import 'core.dart';
 
 // ───────── نوافذ مساعدة ─────────
@@ -282,9 +283,11 @@ class _AdminPageState extends State<AdminPage> {
                 TabChip('المحتوى', tab == 0, () => setState(() => tab = 0)),
                 const SizedBox(width: 10),
                 TabChip('الطلاب', tab == 1, () => setState(() => tab = 1)),
+                const SizedBox(width: 10),
+                TabChip('القضايا', tab == 2, () => setState(() => tab = 2), icon: Icons.folder_rounded),
               ]),
               const SizedBox(height: 20),
-              tab == 0 ? _contentTab() : _studentsTab(),
+              tab == 0 ? _contentTab() : (tab == 1 ? _studentsTab() : const CasesAdmin()),
             ]),
           );
         },

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:go_router/go_router.dart';
-import 'avatar.dart';
+import 'cases.dart';
 import 'core.dart';
 import 'download.dart';
 import 'scene.dart';
@@ -13,7 +13,7 @@ class HomePage extends StatelessWidget {
         bare: true,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _Hero(),
-          _Case(),
+          CaseFile(),
           _Grades(),
           _Features(),
           DownloadSection(),
@@ -178,109 +178,6 @@ class _HeroState extends State<_Hero> {
       ]),
       if (!n) papers,
     ]),
-    );
-  }
-}
-
-// «قضية إعراب»: الزائر يجرّب المنصة من أول صفحة
-class _Case extends StatefulWidget {
-  const _Case();
-  @override
-  State<_Case> createState() => _CaseState();
-}
-
-class _CaseState extends State<_Case> {
-  // قبل الكلمة، الكلمة المتهمة، بعدها، الإعراب، الدليل
-  static const cases = [
-    ('قرأ', 'الطالبُ', 'الدرسَ', 'فاعل', 'هو اللي عمل القراءة، والضمة كشفته.'),
-    ('فهم الطالبُ', 'القاعدةَ', '', 'مفعول به', 'الفهم وقع عليها، وعلامتها الفتحة.'),
-    ('', 'العلمُ', 'نورٌ', 'مبتدأ', 'بدأنا بيه الجملة، ومحتاج خبر يكمّل معناه.'),
-    ('الصبرُ', 'مفتاحُ', 'الفرجِ', 'خبر', 'كمّل معنى المبتدأ «الصبرُ»، وعلامته الضمة.'),
-    ('يحترم المعلمَ', 'طلابُه', '', 'فاعل', 'اتأخر عن المفعول، بس الضمة فضحته: هو اللي بيعمل الاحترام.'),
-  ];
-  int i = 0;
-  String? pick;
-
-  Widget _option(String o) {
-    final answer = cases[i].$4;
-    final chosen = pick == o;
-    final ok = chosen && o == answer;
-    return Lift(
-      dy: -3,
-      onTap: pick == answer ? null : () => setState(() => pick = o),
-      builder: (h) => AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
-        decoration: BoxDecoration(
-          color: ok ? const Color(0xFFE4F3E9) : (chosen ? const Color(0xFFFBE6E2) : Colors.white),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ok ? C.green : (chosen ? C.red : (h ? C.amber : C.line)), width: 1.8),
-        ),
-        child: Text(o, style: sans(17, w: FontWeight.w700)),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final n = narrow(context);
-    final c = cases[i];
-    final solved = pick == c.$4;
-    final last = i == cases.length - 1;
-    return Wide(
-      pad: n ? 32 : 56,
-      child: Reveal(
-        child: Paper(
-          pad: n ? 22 : 40,
-          child: Column(children: [
-            Text('قضية إعراب', style: disp(n ? 28 : 36, h: 1.5)),
-            const SizedBox(height: 8),
-            Text('الكلمة الحمرا هي المتهمة. اقرا الدليل واكشف إعرابها.', textAlign: TextAlign.center, style: sans(16, c: C.muted, h: 1.7)),
-            const SizedBox(height: 6),
-            Text(prefs.isEn ? 'Case ${i + 1} of ${cases.length}' : 'القضية ${arNum(i + 1)} من ${arNum(cases.length)}', style: sans(14, w: FontWeight.w700, c: C.brown)),
-            const SizedBox(height: 18),
-            Text.rich(
-              TextSpan(style: disp(n ? 32 : 52, h: 1.8), children: [
-                TextSpan(text: '${c.$1} '),
-                TextSpan(text: c.$2, style: TextStyle(color: solved ? C.green : thread, fontWeight: FontWeight.w900)),
-                TextSpan(text: ' ${c.$3}'),
-              ]),
-              textAlign: TextAlign.center,
-              textDirection: TextDirection.rtl,
-            ),
-            const SizedBox(height: 18),
-            Wrap(spacing: 12, runSpacing: 12, alignment: WrapAlignment.center, children: [
-              for (final o in const ['فاعل', 'مفعول به', 'مبتدأ', 'خبر']) _option(o),
-            ]),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOutCubic,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 20),
-                child: solved
-                    ? Column(children: [
-                        const Stamp('تم حل القضية', color: C.green),
-                        const SizedBox(height: 14),
-                        Text(c.$5, textAlign: TextAlign.center, style: sans(17, w: FontWeight.w700, h: 1.7)),
-                        const SizedBox(height: 18),
-                        Btn(
-                          last ? 'افتح ملف صفّك' : 'القضية الجاية',
-                          last
-                              ? () => context.go(app.loggedIn ? '/lesson' : '/auth')
-                              : () => setState(() {
-                                    i++;
-                                    pick = null;
-                                  }),
-                        ),
-                      ])
-                    : (pick == null
-                        ? const SizedBox(width: double.infinity)
-                        : Text('مش هو ده. بص على الحركة اللي في آخر الكلمة وجرّب تاني.', textAlign: TextAlign.center, style: sans(15, w: FontWeight.w700, c: C.red))),
-              ),
-            ),
-          ]),
-        ),
-      ),
     );
   }
 }

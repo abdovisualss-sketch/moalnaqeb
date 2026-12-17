@@ -462,6 +462,12 @@ class AppState extends ChangeNotifier {
       if (row == null) await _syncProfile();
     } catch (_) {}
     try {
+      final cs = await sb.from('case_solves').select('case_id').eq('user_id', u.id);
+      solvedCases
+        ..clear()
+        ..addAll([for (final r in cs) '${r['case_id']}']);
+    } catch (_) {}
+    try {
       isAdmin = (await sb.rpc('is_admin')) == true;
     } catch (_) {
       isAdmin = false;
@@ -604,6 +610,19 @@ class AppState extends ChangeNotifier {
         await loadProfile();
       });
 
+  // «قضية إعراب»: كل قضية بتتحسب مرة واحدة (+10 نقاط)
+  final solvedCases = <String>{};
+  Future<void> solveCase(String id) async {
+    if (!loggedIn || solvedCases.contains(id)) return;
+    try {
+      if (Config.live) await sb.from('case_solves').insert({'user_id': sb.auth.currentUser!.id, 'case_id': id});
+      solvedCases.add(id);
+      xp += 10;
+      notifyListeners();
+      if (Config.live) await _syncProfile();
+    } catch (_) {}
+  }
+
   void _clear() {
     name = email = _uid = avatarUrl = null;
     avatarBytes = null;
@@ -615,6 +634,7 @@ class AppState extends ChangeNotifier {
     xp = 0;
     results.clear();
     lessonProgress.clear();
+    solvedCases.clear();
   }
 
   Future<void> signOut() async {
