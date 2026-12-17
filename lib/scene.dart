@@ -7,8 +7,8 @@ const paper = Color(0xFFF2E2BD);
 const sticky = Color(0xFFEBC66C);
 const thread = Color(0xFFB3261E);
 
-Matrix4 persp(double rx, double ry) => Matrix4.identity()
-  ..setEntry(3, 2, .0012)
+Matrix4 persp(double rx, double ry, [double depth = .0012]) => Matrix4.identity()
+  ..setEntry(3, 2, depth)
   ..rotateX(rx)
   ..rotateY(ry);
 
@@ -228,23 +228,54 @@ class _CubeState extends State<Cube> with SingleTickerProviderStateMixin {
       );
 }
 
-class Stamp extends StatelessWidget {
+class Stamp extends StatefulWidget {
   final String t;
   final Color color;
   const Stamp(this.t, {super.key, this.color = thread});
   @override
+  State<Stamp> createState() => _StampState();
+}
+
+// الختم بينزل لما يظهر على الشاشة فعلًا (مش وهو لسه تحت)، وبحجم صغير مايغطّيش اللي حواليه
+class _StampState extends State<Stamp> {
+  bool _go = false;
+  ScrollPosition? _pos;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _pos?.removeListener(_check);
+    _pos = Scrollable.maybeOf(context)?.position;
+    _pos?.addListener(_check);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  void _check() {
+    if (_go || !mounted) return;
+    final o = context.findRenderObject();
+    if (o is! RenderBox || !o.attached || !o.hasSize) return;
+    if (o.localToGlobal(Offset.zero).dy < MediaQuery.sizeOf(context).height * .85) setState(() => _go = true);
+  }
+
+  @override
+  void dispose() {
+    _pos?.removeListener(_check);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 2.6, end: 1),
-        duration: const Duration(milliseconds: 550),
+        tween: Tween(begin: 1.6, end: _go ? 1 : 1.6),
+        duration: const Duration(milliseconds: 450),
         curve: Curves.easeInCubic,
         builder: (_, v, ch) => Opacity(
-          opacity: ((2.6 - v) / 1.6).clamp(0.0, 1.0),
+          opacity: _go ? ((1.6 - v) / .6).clamp(0.0, 1.0) : 0,
           child: Transform.rotate(angle: -.14, child: Transform.scale(scale: v, child: ch)),
         ),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
-          decoration: BoxDecoration(border: Border.all(color: color, width: 4), borderRadius: BorderRadius.circular(10)),
-          child: Text(t, style: disp(28, w: FontWeight.w900, c: color)),
+          decoration: BoxDecoration(border: Border.all(color: widget.color, width: 4), borderRadius: BorderRadius.circular(10)),
+          child: Text(widget.t, style: disp(28, w: FontWeight.w900, c: widget.color)),
         ),
       );
 }

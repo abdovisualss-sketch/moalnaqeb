@@ -148,6 +148,7 @@ final _en = <String, String>{
   'مطلوب': 'Required',
   'أو': 'or',
   'المتابعة بحساب جوجل': 'Continue with Google',
+  'جاري فتح جوجل...': 'Opening Google...',
   'أهلًا بيك في منصة النقيب': 'Welcome to Alnaqeb Platform',
   'كمّل بياناتك مرة واحدة بس عشان نحفظ تقدّمك وإنجازاتك.': 'Complete your details just once so we can save your progress and achievements.',
   'حفظ ومتابعة': 'Save and continue',

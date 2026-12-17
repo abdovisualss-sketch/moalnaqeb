@@ -77,6 +77,7 @@ class CaseFile extends StatefulWidget {
 
 class _CaseFileState extends State<CaseFile> {
   int i = 0;
+  bool _flip = false; // القلبة بتشتغل بس لما الطالب يدوس «القضية الجاية»، مش وقت تحميل الصفحة
   final picks = <String, String>{};
 
   @override
@@ -164,7 +165,10 @@ class _CaseFileState extends State<CaseFile> {
                     TextButton.icon(onPressed: () => context.go('/auth'), icon: const Icon(Icons.login, color: C.brown), label: Text('سجّل دخولك عشان تتحسب في إنجازاتك', style: sans(14, w: FontWeight.w700, c: C.brown))),
                   if (caseStore.items.length > 1) ...[
                     const SizedBox(height: 14),
-                    Btn('القضية الجاية', () => setState(() => i++), icon: Icons.arrow_forward_rounded),
+                    Btn('القضية الجاية', () => setState(() {
+                      _flip = true;
+                      i++;
+                    }), icon: Icons.arrow_forward_rounded),
                   ],
                 ],
               ]),
@@ -194,11 +198,12 @@ class _CaseFileState extends State<CaseFile> {
                   max: .05,
                   // قلبة ثلاثية الأبعاد بين القضايا
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 600),
+                    duration: _flip ? const Duration(milliseconds: 600) : Duration.zero,
                     transitionBuilder: (child, a) => AnimatedBuilder(
                       animation: a,
                       child: child,
-                      builder: (_, ch) => Opacity(opacity: a.value, child: Transform(alignment: Alignment.center, transform: persp(0, (1 - a.value) * math.pi / 2), child: ch)),
+                      // قلبة هادية: زاوية أصغر وعمق أقل عشان الورقة ماتكبرش وتغطي اللي حواليها
+                      builder: (_, ch) => Opacity(opacity: a.value, child: Transform(alignment: Alignment.center, transform: persp(0, (1 - a.value) * math.pi / 3, .0007), child: ch)),
                     ),
                     child: KeyedSubtree(key: ValueKey(list[k].id), child: _folder(list[k], k + 1, n)),
                   ),

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 import 'package:go_router/go_router.dart';
 import 'core.dart';
+import 'google_button.dart';
 import 'google_io.dart' if (dart.library.js_interop) 'google_web.dart';
 
 class AuthPage extends StatefulWidget {
@@ -325,24 +326,7 @@ class _AuthPageState extends State<AuthPage> {
           ),
           if (!forgot) ...[
             const SizedBox(height: 18),
-            Row(children: [
-              const Expanded(child: Divider(color: C.line)),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('أو', style: sans(14, c: C.muted))),
-              const Expanded(child: Divider(color: C.line)),
-            ]),
-            const SizedBox(height: 18),
-            OutlinedButton.icon(
-              onPressed: _loading ? null : _google,
-              icon: const Icon(Icons.g_mobiledata, size: 32),
-              label: Text('المتابعة بحساب جوجل', style: sans(16, w: FontWeight.w700)),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(54),
-                backgroundColor: Colors.white,
-                foregroundColor: C.ink,
-                side: const BorderSide(color: C.line),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-            ),
+            GoogleSection(loading: _loading && _g, onTap: _google),
           ],
           if (forgot) ...[
             const SizedBox(height: 18),
