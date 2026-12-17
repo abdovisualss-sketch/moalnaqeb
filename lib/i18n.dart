@@ -146,6 +146,14 @@ final _en = <String, String>{
 
   // ───── تسجيل الدخول وإنشاء الحساب ─────
   'مطلوب': 'Required',
+  'أو': 'or',
+  'المتابعة بحساب جوجل': 'Continue with Google',
+  'أهلًا بيك في منصة النقيب': 'Welcome to Alnaqeb Platform',
+  'كمّل بياناتك مرة واحدة بس عشان نحفظ تقدّمك وإنجازاتك.': 'Complete your details just once so we can save your progress and achievements.',
+  'حفظ ومتابعة': 'Save and continue',
+  'جاري الحفظ...': 'Saving...',
+  'مش حسابك؟ تسجيل الخروج': 'Not your account? Sign out',
+  'ماتمش تسجيل الدخول بجوجل. جرّب تاني.': 'Google sign-in failed. Please try again.',
   'إنشاء حساب جديد': 'Create a new account',
   'أهلًا بعودتك': 'Welcome back',
   'سجّل بياناتك لنحفظ تقدّمك وإنجازاتك.': 'Sign up so we can save your progress and achievements.',

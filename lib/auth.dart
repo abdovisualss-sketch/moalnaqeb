@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 import 'package:go_router/go_router.dart';
 import 'core.dart';
+import 'google_io.dart' if (dart.library.js_interop) 'google_web.dart';
 
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key});
@@ -13,6 +14,7 @@ class _AuthPageState extends State<AuthPage> {
   bool signup = true;
   bool _loading = false;
   bool _obscurePass = true;
+  bool _g = false; // استنّى رد جوجل
   String? _errorMsg;
   bool forgot = false, keep = true, _verified = false;
   String? _sentTo; // البريد اللي اتبعتله كود الاستعادة
@@ -72,6 +74,44 @@ class _AuthPageState extends State<AuthPage> {
         ),
       );
 
+  @override
+  void initState() {
+    super.initState();
+    app.addListener(_onApp);
+  }
+
+  // على الموبايل والكمبيوتر الجلسة بتوصل بعد ما المتصفح يرجع، فبنستنى تحميل الحساب ونفتح الصفحة
+  void _onApp() {
+    if (_g && app.loggedIn && mounted) {
+      _g = false;
+      context.go(app.isAdmin ? '/admin' : '/profile');
+    }
+  }
+
+  Future<void> _google() async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _errorMsg = null;
+      _g = true;
+    });
+    await app.setKeepLogin(true); // من غيرها init() ممكن يخرّج الطالب أول ما الموقع يرجع من جوجل
+    String? error;
+    try {
+      await startGoogle();
+    } catch (_) {
+      error = 'ماتمش تسجيل الدخول بجوجل. جرّب تاني.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      if (error != null) {
+        _g = false;
+        _errorMsg = error;
+      }
+    });
+  }
+
   void _setForgot(bool v) {
     if (_verified) app.signOut(); // ساب الخطوة في نصها
     setState(() {
@@ -86,6 +126,7 @@ class _AuthPageState extends State<AuthPage> {
 
   @override
   void dispose() {
+    app.removeListener(_onApp);
     if (_verified) app.signOut();
     super.dispose();
   }
@@ -94,6 +135,7 @@ class _AuthPageState extends State<AuthPage> {
 
   Future<void> _submit() async {
     if (_loading) return;
+    _g = false;
     if (!_k.currentState!.validate()) return;
 
     setState(() {
@@ -281,6 +323,27 @@ class _AuthPageState extends State<AuthPage> {
                     : (signup ? 'إنشاء الحساب' : 'تسجيل الدخول'),
             _submit,
           ),
+          if (!forgot) ...[
+            const SizedBox(height: 18),
+            Row(children: [
+              const Expanded(child: Divider(color: C.line)),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('أو', style: sans(14, c: C.muted))),
+              const Expanded(child: Divider(color: C.line)),
+            ]),
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              onPressed: _loading ? null : _google,
+              icon: const Icon(Icons.g_mobiledata, size: 32),
+              label: Text('المتابعة بحساب جوجل', style: sans(16, w: FontWeight.w700)),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(54),
+                backgroundColor: Colors.white,
+                foregroundColor: C.ink,
+                side: const BorderSide(color: C.line),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+            ),
+          ],
           if (forgot) ...[
             const SizedBox(height: 18),
             Wrap(alignment: WrapAlignment.spaceBetween, spacing: 16, runSpacing: 10, children: [

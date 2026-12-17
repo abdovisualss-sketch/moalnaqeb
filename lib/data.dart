@@ -391,8 +391,12 @@ class AppState extends ChangeNotifier {
   Future<void>? _loading;
   // رقم الطالب اللي بروفايله اتحمّل بنجاح: مانكتبش في القاعدة قبلها عشان مانمسحش نقاطه ببيانات فاضية
   String? _uid;
+  // الحساب اتحمّل بالكامل (عشان الراوتر ما يحكمش قبل ما البيانات توصل)، وهل الدخول كان بجوجل
+  bool _ready = false, _viaGoogle = false;
 
   bool get loggedIn => name != null;
+  // أول دخول بجوجل ولسه مكمّلش بياناته (الهاتف مطلوب زي التسجيل بالإيميل). المستر مستثنى.
+  bool get needsProfile => _ready && _viaGoogle && !isAdmin && phone.trim().isEmpty;
   int get level => xp ~/ 100 + 1;
   double get progress => (xp % 100) / 100;
   int get doneCount => lessonProgress.values.where((p) => p.done).length;
@@ -431,6 +435,7 @@ class AppState extends ChangeNotifier {
     final u = sb.auth.currentUser;
     if (u == null) return;
     final meta = u.userMetadata ?? const <String, dynamic>{};
+    _viaGoogle = '${u.appMetadata['provider'] ?? ''}' == 'google';
     String pick(Object? a, Object? b, String fallback) {
       for (final v in [a, b]) {
         final s = '${v ?? ''}'.trim();
@@ -486,6 +491,7 @@ class AppState extends ChangeNotifier {
         xp = math.max(xp, results.fold<int>(0, (s, r) => s + r.score * 10));
       } catch (_) {}
     }
+    _ready = true;
     notifyListeners();
   }
 
@@ -503,6 +509,36 @@ class AppState extends ChangeNotifier {
       'results': [for (final r in results) r.toJson()],
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     });
+  }
+
+  // أول دخول بجوجل: الطالب بيكمّل الاسم والصف والهاتف والمحافظة. بيرجّع نص الخطأ، أو null لو تمام.
+  Future<String?> completeProfile({
+    required String name,
+    required String grade,
+    required String phone,
+    required String governorate,
+    String address = '',
+  }) async {
+    final u = sb.auth.currentUser;
+    if (!Config.live || u == null || u.id != _uid) return _offline;
+    final oName = this.name, oGrade = this.grade, oPhone = this.phone, oGov = this.governorate, oAddr = this.address;
+    this.name = name.trim();
+    this.grade = grade;
+    this.phone = phone.trim();
+    this.governorate = governorate;
+    this.address = address.trim();
+    try {
+      await _syncProfile();
+    } catch (_) {
+      this.name = oName;
+      this.grade = oGrade;
+      this.phone = oPhone;
+      this.governorate = oGov;
+      this.address = oAddr;
+      return _offline;
+    }
+    notifyListeners();
+    return null;
   }
 
   String _authMsg(AuthException e) {
@@ -631,6 +667,7 @@ class AppState extends ChangeNotifier {
     governorate = 'القاهرة';
     address = '';
     isAdmin = false;
+    _ready = _viaGoogle = false;
     xp = 0;
     results.clear();
     lessonProgress.clear();

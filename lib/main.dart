@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'admin.dart';
 import 'auth.dart';
+import 'complete.dart';
 import 'config.dart';
 import 'core.dart';
 import 'home.dart';
@@ -28,6 +29,9 @@ final _router = GoRouter(
   refreshListenable: app,
   redirect: (context, state) {
     final p = state.matchedLocation;
+    // طالب دخل بجوجل لأول مرة: مايخرجش من شاشة «كمّل بياناتك» لحد ما يكمّلها
+    if (app.loggedIn && app.needsProfile && p != '/complete') return '/complete';
+    if (p == '/complete' && !(app.loggedIn && app.needsProfile)) return app.loggedIn ? '/profile' : '/auth';
     if (!app.loggedIn && (p == '/profile' || p == '/achievements' || p == '/tasks')) return '/auth';
     if (p == '/admin' && !app.isAdmin) return app.loggedIn ? '/' : '/auth';
     return null;
@@ -35,6 +39,7 @@ final _router = GoRouter(
   routes: [
     _page('/', (s) => const HomePage()),
     _page('/auth', (s) => const AuthPage()),
+    _page('/complete', (s) => const CompleteProfilePage()),
     _page('/lesson', (s) => LessonPage(grade: int.tryParse(s.uri.queryParameters['g'] ?? ''), lessonId: s.uri.queryParameters['l'])),
     _page('/profile', (s) => const ProfilePage()),
     _page('/achievements', (s) => const AchievementsPage()),
