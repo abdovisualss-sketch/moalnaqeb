@@ -321,23 +321,29 @@ class _FeatureCard extends StatelessWidget {
       );
 }
 
+// كارت "جاهز تبدأ؟" للزائر بس: أول ما الطالب يسجّل دخول بيختفي (وبيرجع لو خرج)
 class _Cta extends StatelessWidget {
   const _Cta();
   @override
-  Widget build(BuildContext context) => Wide(
-        pad: 80,
-        child: Reveal(
-          child: Container(
-            padding: EdgeInsets.all(narrow(context) ? 28 : 56),
-            decoration: BoxDecoration(color: C.amber, borderRadius: BorderRadius.circular(40)),
-            child: Column(children: [
-              Text('جاهز تبدأ؟', style: disp(42, w: FontWeight.w900)),
-              const SizedBox(height: 10),
-              Text('أنشئ حسابك المجاني الآن وابدأ أول درس خلال دقيقة.', textAlign: TextAlign.center, style: sans(19, w: FontWeight.w700)),
-              const SizedBox(height: 26),
-              Btn('أنشئ حسابك', () => context.go('/auth'), ink: true),
-            ]),
-          ),
-        ),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) => app.loggedIn
+            ? const SizedBox.shrink()
+            : Wide(
+                pad: 80,
+                child: Reveal(
+                  child: Container(
+                    padding: EdgeInsets.all(narrow(context) ? 28 : 56),
+                    decoration: BoxDecoration(color: C.amber, borderRadius: BorderRadius.circular(40)),
+                    child: Column(children: [
+                      Text('جاهز تبدأ؟', style: disp(42, w: FontWeight.w900)),
+                      const SizedBox(height: 10),
+                      Text('أنشئ حسابك المجاني الآن وابدأ أول درس خلال دقيقة.', textAlign: TextAlign.center, style: sans(19, w: FontWeight.w700)),
+                      const SizedBox(height: 26),
+                      Btn('أنشئ حسابك', () => context.go('/auth'), ink: true),
+                    ]),
+                  ),
+                ),
+              ),
       );
 }

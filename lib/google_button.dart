@@ -85,7 +85,7 @@ class GoogleBar extends StatelessWidget {
                   child: AnimatedOpacity(
                     opacity: h ? 1 : .35,
                     duration: const Duration(milliseconds: 250),
-                    child: Icon(rtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded, size: 20, color: C.brown),
+                    child: const Icon(Icons.arrow_forward_rounded, size: 20, color: C.brown), // بتتعكس لوحدها في العربي
                   ),
                 ),
               ),
@@ -96,7 +96,7 @@ class GoogleBar extends StatelessWidget {
               right: 0,
               bottom: 0,
               height: 3,
-              child: Row(children: [for (final c in _googleColors) Expanded(child: ColoredBox(color: c))]),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final c in _googleColors) Expanded(child: ColoredBox(color: c))]),
             ),
           ]),
         ),

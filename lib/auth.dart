@@ -113,6 +113,47 @@ class _AuthPageState extends State<AuthPage> {
     });
   }
 
+  Widget _gradeField() => DropdownButtonFormField<String>(
+        isExpanded: true,
+        value: grade,
+        items: [for (final g in grades) DropdownMenuItem(value: g, child: Text(g, style: sans(16, w: FontWeight.w700)))],
+        onChanged: (v) => setState(() => grade = v!),
+        decoration: _dec('الصف الدراسي', Icons.school_outlined),
+      );
+
+  Widget _govField() => DropdownButtonFormField<String>(
+        isExpanded: true,
+        value: governorate,
+        items: [
+          for (final gov in governorates) DropdownMenuItem(value: gov, child: Text(gov, style: sans(16, w: FontWeight.w700))),
+        ],
+        onChanged: (v) => setState(() => governorate = v!),
+        decoration: _dec('المحافظة', Icons.location_city_outlined),
+      );
+
+  Widget _phoneField() => _f(
+        'رقم الهاتف',
+        Icons.phone_outlined,
+        ltr: true,
+        keyboardType: TextInputType.phone,
+        on: (v) => phone = v,
+        validator: (v) {
+          final val = (v ?? '').trim();
+          if (val.isEmpty) return tr('مطلوب');
+          if (val.length < 8) return tr('أدخل رقم هاتف صحيح');
+          return null;
+        },
+      );
+
+  Widget _addrField() => _f('العنوان بالتفصيل', Icons.home_outlined, on: (v) => address = v);
+
+  // على الشاشة العريضة الحقول القصيرة بتتحط جنب بعض، عشان الفورم يدخل في الشاشة من غير سكرول
+  Widget _pair(Widget a, Widget b) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: a),
+        const SizedBox(width: 14),
+        Expanded(child: b),
+      ]);
+
   void _setForgot(bool v) {
     if (_verified) app.signOut(); // ساب الخطوة في نصها
     setState(() {
@@ -209,39 +250,21 @@ class _AuthPageState extends State<AuthPage> {
                 ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     _f('الاسم بالكامل', Icons.person_outline, on: (v) => name = v),
                     const SizedBox(height: 14),
-                    DropdownButtonFormField<String>(
-                      value: grade,
-                      items: [for (final g in grades) DropdownMenuItem(value: g, child: Text(g, style: sans(16, w: FontWeight.w700)))],
-                      onChanged: (v) => setState(() => grade = v!),
-                      decoration: _dec('الصف الدراسي', Icons.school_outlined),
-                    ),
-                    const SizedBox(height: 14),
-                    _f(
-                      'رقم الهاتف',
-                      Icons.phone_outlined,
-                      ltr: true,
-                      keyboardType: TextInputType.phone,
-                      on: (v) => phone = v,
-                      validator: (v) {
-                        final val = (v ?? '').trim();
-                        if (val.isEmpty) return tr('مطلوب');
-                        if (val.length < 8) return tr('أدخل رقم هاتف صحيح');
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    DropdownButtonFormField<String>(
-                      value: governorate,
-                      items: [
-                        for (final gov in governorates)
-                          DropdownMenuItem(value: gov, child: Text(gov, style: sans(16, w: FontWeight.w700))),
-                      ],
-                      onChanged: (v) => setState(() => governorate = v!),
-                      decoration: _dec('المحافظة', Icons.location_city_outlined),
-                    ),
-                    const SizedBox(height: 14),
-                    _f('العنوان بالتفصيل', Icons.home_outlined, on: (v) => address = v),
-                    const SizedBox(height: 14),
+                    if (narrow(context)) ...[
+                      _gradeField(),
+                      const SizedBox(height: 14),
+                      _phoneField(),
+                      const SizedBox(height: 14),
+                      _govField(),
+                      const SizedBox(height: 14),
+                      _addrField(),
+                      const SizedBox(height: 14),
+                    ] else ...[
+                      _pair(_gradeField(), _govField()),
+                      const SizedBox(height: 14),
+                      _pair(_phoneField(), _addrField()),
+                      const SizedBox(height: 14),
+                    ],
                   ])
                 : const SizedBox(width: double.infinity),
           ),
@@ -351,8 +374,8 @@ class _AuthPageState extends State<AuthPage> {
         child: SingleChildScrollView(
           padding: EdgeInsets.all(n ? 24 : 40),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [top, const SizedBox(height: 36), _form()]),
+            constraints: BoxConstraints(maxWidth: n ? 460 : 520),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [top, const SizedBox(height: 28), _form()]),
           ),
         ),
       ),
